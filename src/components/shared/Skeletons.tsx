@@ -1324,29 +1324,39 @@ export function ReceiptFlowSkeleton() {
   )
 }
 
-/** Your reviews — two-column cards with the place, rating and review text. */
+/** Your reviews — Figma: back + title, the two tabs, the heading row and two 280-tall review cards. */
 export function ReviewsPageSkeleton() {
   return (
-    <main className='min-h-screen' aria-busy='true'>
-      <div className='mx-auto grid max-w-5xl gap-4 px-4 py-6 md:grid-cols-2'>
-        {Array.from({ length: 4 }, (_, i) => (
-          <div key={i} className='rounded-2xl bg-white p-4 shadow-sm'>
-            <div className='flex items-start gap-3'>
-              <Bone className='size-14 shrink-0 rounded-xl' />
-              <div className='flex-1 space-y-2 pt-0.5'>
-                <Line className='h-4 w-1/2' />
-                <Line className='w-2/3' />
-                <Line className='w-1/3' />
-              </div>
-              <Bone className='h-7 w-14 shrink-0 rounded-lg' />
-            </div>
-            <div className='mt-3 flex gap-2'>
-              {['w-20', 'w-24'].map((w, n) => <Bone key={n} className={cn('h-6 rounded-full', w)} />)}
-            </div>
-            <Line className='mt-4 w-full' />
-            <Line className='mt-2 w-3/4' />
+    <main className={PROFILE_UNIT} aria-busy='true'>
+      <div className='flex min-h-screen flex-col gap-48 bg-white px-172 pt-48 pb-64 max-lg:gap-24 max-lg:px-16 max-lg:pt-16'>
+        <div className='flex items-center gap-12'>
+          <Bone className='h-39 w-40 rounded-full' />
+          <Line className='h-32 w-198 max-lg:h-28' />
+        </div>
+        <div className='flex flex-col gap-32 max-lg:gap-20'>
+          <div className='flex w-408 max-w-full gap-8'>
+            <Bone className='h-44 flex-1 rounded-full max-lg:h-40' />
+            <Bone className='h-44 flex-1 rounded-full max-lg:h-40' />
           </div>
-        ))}
+          <div className='flex items-center gap-32'>
+            <div className='flex-1 space-y-8'>
+              <Line className='h-24 w-1/3 max-lg:h-20' />
+              <Line className='w-1/4' />
+            </div>
+            <Bone className='h-54 w-240 rounded-full max-lg:hidden' />
+          </div>
+          <div className='grid gap-32 max-lg:gap-16 lg:grid-cols-2'>
+            {[0, 1].map(i => (
+              <div key={i} className='flex min-h-280 flex-col gap-16 rounded-[calc(12*var(--u))] border border-[#E6E0E9] p-24 max-lg:min-h-0 max-lg:p-16'>
+                <Line className='h-20 w-1/2 max-lg:h-16' />
+                <Line className='w-1/3' />
+                <Line className='h-24 w-152 max-lg:h-20' />
+                <Line className='w-full' />
+                <Line className='w-2/3' />
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     </main>
   )

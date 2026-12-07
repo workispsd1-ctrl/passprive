@@ -4,7 +4,7 @@ import { Fragment, useCallback, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
-  ChevronRight, CircleHelp, FileText, Heart, Info, LogOut, MessageCircle, PenLine, Receipt, Share2,
+  ChevronRight, CircleHelp, FileText, Heart, Info, LogOut, MessageCircle, PenLine, Receipt, Settings, Share2,
   type LucideIcon,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -43,6 +43,7 @@ const GROUPS: { title: string; items: Item[] }[] = [
   {
     title: 'More',
     items: [
+      { label: 'Account settings', icon: Settings, href: '/settings' },
       { label: 'About us', icon: Info, href: '/about' },
       { label: 'Terms of service', icon: FileText, href: '/terms' },
       { label: 'Privacy policy', icon: FileText, href: '/privacy' },

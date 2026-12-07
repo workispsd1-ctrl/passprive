@@ -79,8 +79,11 @@ export async function POST(request: Request, { params }: Ctx) {
 
   const form = await request.formData().catch(() => null)
   const entityId = String(form?.get('entityId') ?? '')
-  // each aspect's stars go to its column; the overall rating is their average
-  const aspects = usesAspectRatings(kind)
+  // each aspect's stars go to its column; the overall rating is their average.
+  // The "Your reviews" write page sends one overall `rating` and no aspects —
+  // then the aspect columns are left as they are.
+  const overallOnly = !!form?.has('rating') && !config.steps.some(step => form?.has(step.key))
+  const aspects = usesAspectRatings(kind) && !overallOnly
     ? config.steps.map(step => ({ column: step.column as string, value: star(form?.get(step.key)) }))
     : []
   const rating = aspects.length

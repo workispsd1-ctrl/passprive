@@ -1,97 +1,106 @@
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
-import { SetPageTitle } from '@/components/layout/MinimalHeader/SetPageTitle'
-import { REVIEW_CONFIG, reviewSteps, type ReviewKind } from '@/lib/reviews'
-import { YourReviewsClient, type UserReview } from './YourReviewsClient'
+import { REVIEW_CONFIG, type ReviewKind } from '@/lib/reviews'
+import { formatReviewDate, partyLabel, visitBefore, visitsToReview, type VisitBooking } from '@/lib/reviewVisits'
+import { PROFILE_UNIT } from '@/components/sections/profile/units'
+import { YourReviewsClient, type PendingVisit, type ReviewsTab, type UserReview } from './YourReviewsClient'
 
 export const metadata: Metadata = {
   title: 'Your Reviews | PassPrivé',
+  robots: { index: false },
 }
 
 type ReviewRow = Record<string, unknown> & { id: string; created_at: string }
-type Place = NonNullable<UserReview['place']>
+type BookingRow = VisitBooking & { restaurants: { id: string; name: string | null } | null }
 
 /**
- * app parity: screens/YourReviewsScreen.jsx — the user's own reviews. The app
- * lists restaurants only; here stores are included too. Tourist places are
- * left out while Tourist is "coming soon" in the app.
+ * Your reviews — Figma: Flow – Your reviews. "Published" lists the member's
+ * own restaurant and store reviews; "To review" lists completed table bookings
+ * at places they haven't reviewed yet. Tourist places are left out while
+ * Tourist is "coming soon" in the app.
  */
-export default async function YourReviewsPage() {
+export default async function YourReviewsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const [{ data: { user } }, { tab }] = await Promise.all([supabase.auth.getUser(), searchParams])
 
   if (!user) redirect('/')
 
   const kinds = (Object.keys(REVIEW_CONFIG) as ReviewKind[]).filter(kind => kind !== 'tourist')
-  const rowsByKind = await Promise.all(
-    kinds.map(async kind => {
-      const { data } = await supabase
-        .from(REVIEW_CONFIG[kind].table)
-        .select('*')
-        .eq('user_id', user.id)
-        .order('created_at', { ascending: false })
-      return (data ?? []) as ReviewRow[]
-    }),
-  )
+  const [rowsByKind, { data: bookingData }] = await Promise.all([
+    Promise.all(
+      kinds.map(async kind => {
+        const { data } = await supabase
+          .from(REVIEW_CONFIG[kind].table)
+          .select('*')
+          .eq('user_id', user.id)
+          .order('created_at', { ascending: false })
+        return (data ?? []) as ReviewRow[]
+      }),
+    ),
+    supabase
+      .from('restaurant_bookings')
+      .select('id, restaurant_id, booking_date, booking_time, party_size, status, restaurants(id, name)')
+      .eq('customer_user_id', user.id)
+      .order('booking_date', { ascending: false })
+      .limit(200),
+  ])
   const [restaurantRows, storeRows] = rowsByKind
+  const bookings = (bookingData ?? []) as unknown as BookingRow[]
 
   const ids = (rows: ReviewRow[], column: string) => [...new Set(rows.map(r => r[column] as string).filter(Boolean))]
   const restaurantIds = ids(restaurantRows, 'restaurant_id')
   const storeIds = ids(storeRows, 'store_id')
 
   const [restaurants, stores] = await Promise.all([
-    restaurantIds.length
-      ? supabase.from('restaurants').select('id, name, slug, area, city, cover_image').in('id', restaurantIds)
-      : null,
-    storeIds.length
-      ? supabase.from('stores').select('id, name, slug, location_name, city, cover_image, logo_url, store_type').in('id', storeIds)
-      : null,
+    restaurantIds.length ? supabase.from('restaurants').select('id, name, slug').in('id', restaurantIds) : null,
+    storeIds.length ? supabase.from('stores').select('id, name, slug, store_type').in('id', storeIds) : null,
   ])
 
-  const placeById = new Map<string, Place>()
-  // wellness (SERVICE) stores name their ratings Treatment / Staff / Ambience
-  const wellnessStores = new Set((stores?.data ?? []).filter(s => String(s.store_type ?? '').toUpperCase() === 'SERVICE').map(s => s.id))
+  const placeById = new Map<string, { name: string; href: string; category: string }>()
   for (const r of restaurants?.data ?? []) {
-    placeById.set(r.id, {
-      name: r.name,
-      href: `/dining/${r.slug ?? r.id}`,
-      area: [r.area, r.city].filter(Boolean).join(', '),
-      image: r.cover_image,
-    })
+    placeById.set(r.id, { name: r.name, href: `/dining/${r.slug ?? r.id}`, category: 'Dining' })
   }
   for (const s of stores?.data ?? []) {
-    placeById.set(s.id, {
-      name: s.name,
-      // /stores/[id] serves every store, wellness ones included
-      href: `/stores/${s.slug ?? s.id}`,
-      area: [s.location_name, s.city].filter(Boolean).join(', '),
-      image: s.cover_image ?? s.logo_url,
-    })
+    // /stores/[id] serves every store, wellness (SERVICE) ones included
+    const wellness = String(s.store_type ?? '').toUpperCase() === 'SERVICE'
+    placeById.set(s.id, { name: s.name, href: `/stores/${s.slug ?? s.id}`, category: wellness ? 'Wellness' : 'Shopping' })
   }
 
   const reviews: UserReview[] = kinds
     .flatMap((kind, i) => {
-      const config = REVIEW_CONFIG[kind]
-      return rowsByKind[i].map(row => ({
-        id: row.id,
-        kind,
-        rating: Number(row.rating ?? 0),
-        text: (row.review_text as string | null) ?? '',
-        subRatings: reviewSteps(kind, kind === 'store' && wellnessStores.has(row[config.entityColumn] as string) ? 'wellness' : undefined)
-          .filter(step => step.column && row[step.column] != null)
-          .map(step => ({ label: step.label, value: Number(row[step.column as string]) })),
-        approved: row.is_approved === true,
-        createdAt: row.created_at,
-        place: placeById.get(row[config.entityColumn] as string) ?? null,
-      }))
+      const entityColumn = REVIEW_CONFIG[kind].entityColumn
+      return rowsByKind[i].map(row => {
+        const entityId = row[entityColumn] as string
+        const place = placeById.get(entityId) ?? null
+        const visit = kind === 'restaurant' ? visitBefore(bookings, entityId, row.created_at) : null
+        return {
+          id: row.id,
+          kind,
+          rating: Number(row.rating ?? 0),
+          text: (row.review_text as string | null) ?? '',
+          approved: row.is_approved === true,
+          createdAt: row.created_at,
+          name: place?.name ?? (kind === 'restaurant' ? 'Restaurant' : 'Store'),
+          href: place?.href ?? null,
+          detail: [visit?.booking_date ? `Visited ${formatReviewDate(visit.booking_date)}` : null, place?.category].filter(Boolean).join(' · '),
+        }
+      })
     })
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
 
+  const pending: PendingVisit[] = visitsToReview(bookings, new Set(restaurantIds)).map(b => ({
+    bookingId: b.id,
+    name: b.restaurants?.name ?? 'Restaurant',
+    detail: `Visited ${formatReviewDate(b.booking_date as string)} · Dining`,
+    party: partyLabel(b),
+  }))
+
+  const initialTab: ReviewsTab = tab === 'to-review' ? 'to-review' : 'published'
+
   return (
-    <main className="min-h-screen">
-      <SetPageTitle title="Your reviews" />
-      <YourReviewsClient reviews={reviews} />
+    <main className={PROFILE_UNIT}>
+      <YourReviewsClient reviews={reviews} pending={pending} initialTab={initialTab} />
     </main>
   )
 }
