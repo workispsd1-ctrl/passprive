@@ -3,6 +3,9 @@
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
+/* Appearance setting (src/lib/theme.ts) — <html data-theme="dark"> */
+/* :is(html[…]) outranks the generated theme-dark.css rules, so hand-tuned pp-dark: classes win */
+@custom-variant pp-dark (&:is(html[data-theme=dark], html[data-theme=dark] *));
 
 @theme inline {
   --color-background: var(--background);

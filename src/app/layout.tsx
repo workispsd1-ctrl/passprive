@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { Plus_Jakarta_Sans, DM_Sans, Playfair_Display, Inter, Libre_Baskerville, Be_Vietnam_Pro } from "next/font/google";
 import { PaymentRecovery } from "@/components/PaymentRecovery";
 import { TreasureHunt } from "@/components/hunt/TreasureHunt";
+import { THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
+import "./theme-dark.css";
 
 const plusJakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -108,7 +110,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${plusJakarta.variable} ${dmSans.variable} ${playfair.variable} ${inter.variable} ${libreBaskerville.variable} ${beVietnamPro.variable} h-full antialiased`}>
+    <html lang="en" className={`${plusJakarta.variable} ${dmSans.variable} ${playfair.variable} ${inter.variable} ${libreBaskerville.variable} ${beVietnamPro.variable} h-full antialiased`} suppressHydrationWarning>
+      <head>
+        {/* Appearance: set data-theme before first paint */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body className="min-h-full flex flex-col overflow-x-clip font-sans">
         <PaymentRecovery />
         <TreasureHunt />

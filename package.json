@@ -3,11 +3,14 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "predev": "node scripts/gen-dark-theme.mjs",
     "dev": "next dev",
+    "prebuild": "node scripts/gen-dark-theme.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "vitest run"
+    "test": "vitest run",
+    "gen:dark": "node scripts/gen-dark-theme.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.5.0",

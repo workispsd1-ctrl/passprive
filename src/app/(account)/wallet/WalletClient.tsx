@@ -186,7 +186,7 @@ export function WalletClient({ balance, transactions, nextExpiry, tier, pendingR
           </button>
         ))}
       </div>
-      <div className='h-px w-full' style={{ backgroundColor: rich ? hero.accent : '#E6E0E9' }} />
+      <div className={cn('h-px w-full', !rich && 'bg-[#E6E0E9]')} style={rich ? { backgroundColor: hero.accent } : undefined} />
     </>
   )
 
@@ -209,7 +209,7 @@ export function WalletClient({ balance, transactions, nextExpiry, tier, pendingR
             <div className='py-4'>
               <div className='flex items-start justify-between gap-3'>
                 <p className='min-w-0 truncate text-[15px] font-semibold text-[#1A1A1A]'>{ledgerTitle(row)}</p>
-                <p className='shrink-0 text-[15px] font-bold' style={{ color: isCredit ? '#3AA456' : hasCredits ? '#454040' : '#E23B3B' }}>
+                <p className={cn('shrink-0 text-[15px] font-bold', isCredit ? 'text-[#3AA456]' : hasCredits ? 'text-[#454040]' : 'text-[#E23B3B]')}>
                   {isCredit ? '+' : '-'} {mur(Math.abs(Number(row.amount) || 0))}
                 </p>
               </div>

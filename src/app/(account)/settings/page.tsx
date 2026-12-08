@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import { Bell, ChevronRight, Settings, User, type LucideIcon } from 'lucide-react'
+import { Bell, ChevronRight, Settings, SunMoon, User, type LucideIcon } from 'lucide-react'
 import { getAccountSettings } from '@/lib/services/accountSettings'
 import { cn } from '@/lib/utils'
 import { SavedToast, SettingsIntro, SettingsTopNav } from '@/components/sections/settings/SettingsUi'
@@ -19,6 +19,7 @@ const ROWS: { href: string; label: string; hint: string; icon: LucideIcon }[] = 
   { href: '/settings/details', label: 'Personal details', hint: 'Name, email and phone number', icon: User },
   { href: '/settings/notifications', label: 'Notifications', hint: 'Bookings, rewards and offers', icon: Bell },
   { href: '/settings/privacy', label: 'Privacy preferences', hint: 'Personalisation and data sharing', icon: Settings },
+  { href: '/settings/appearance', label: 'Appearance', hint: 'Light, dark or your device setting', icon: SunMoon },
 ]
 
 /** Account settings — Figma "Account settings · Desktop" (+ "Changes saved" toast after a save). */

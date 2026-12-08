@@ -102,7 +102,7 @@ export function HeaderNav() {
                 // app parity: coming-soon tiles use the grey icon art
                 className={cn('h-6 w-6 shrink-0 object-contain md:h-8 md:w-8 xl:h-9 xl:w-9 2xl:h-12 2xl:w-12 min-[120rem]:h-16 min-[120rem]:w-16', !live && 'grayscale')}
               />
-              <span className={cn('text-[13px] font-semibold md:text-[14px] xl:text-[15px] 2xl:text-[17px] min-[120rem]:text-[20px]', live ? 'text-[#1a1a1a]' : 'text-[#9A9A9A]')}>
+              <span className={cn('text-[13px] font-semibold md:text-[14px] xl:text-[15px] 2xl:text-[17px] min-[120rem]:text-[20px]', live ? 'text-[#1a1a1a]' : 'text-[#9A9A9A]', isActive && 'pp-dark:text-[#1a1a1a]' /* pastel activeBg is inline, not themed */)}>
                 {label}
               </span>
             </>
