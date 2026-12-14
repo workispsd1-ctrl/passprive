@@ -18,7 +18,7 @@ function statusTone(status: string) {
 }
 
 /** One "Your upcoming booking" card — 528×229, photo hero (150) over a date · time · guests row. */
-function BookingCard({ b }: { b: ProfileBooking }) {
+export function BookingCard({ b, className }: { b: ProfileBooking; className?: string }) {
   const info = [
     { icon: Calendar, text: b.date },
     { icon: Clock, text: b.time },
@@ -31,6 +31,7 @@ function BookingCard({ b }: { b: ProfileBooking }) {
       className={cn(
         'relative block h-229 w-528 shrink-0 snap-start overflow-hidden rounded-[calc(25.83*var(--u))] bg-white shadow-[0_calc(6.46*var(--u))_calc(19.37*var(--u))_rgba(0,0,0,0.15)]',
         BOOKING_CARD_UNIT,
+        className,
       )}
     >
       {/* hero-section */}

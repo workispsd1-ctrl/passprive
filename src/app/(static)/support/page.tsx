@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
-import { PageBackTitle } from '@/components/shared/PolicyPage'
 import { getCurrentUser } from '@/lib/services/user'
+import { getActiveBookings } from '@/lib/services/profileSummary'
 import { SupportChat } from './SupportChat'
 
 export const metadata: Metadata = {
@@ -8,18 +8,16 @@ export const metadata: Metadata = {
   description: 'Chat with PassPrivé support about your bookings, payments and account.',
 }
 
-/** App parity: screens/SupportChatScreen.jsx — "Chat with us". */
+/** App parity: screens/SupportChatScreen.jsx — "Chat with us"; Figma "Flow - Chat with us". */
 export default async function SupportPage() {
   const user = await getCurrentUser()
   const fullName = user?.name?.trim() || ''
+  // the soonest upcoming booking, for the "Your upcoming booking" card
+  const bookings = user ? await getActiveBookings(user.id).catch(() => []) : []
   return (
-    <main className='flex h-[calc(100dvh-4rem)] flex-col bg-white px-4 pt-6 pb-4 font-(family-name:--font-dm-sans) md:h-[calc(100dvh-6rem)]'>
-      <div className='mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col'>
-        <PageBackTitle title='Chat with us' />
-        <SupportChat
-          user={user ? { fullName, firstName: (fullName || user.email || 'You').split(' ')[0], email: user.email ?? '', phone: user.phone ?? '' } : null}
-        />
-      </div>
-    </main>
+    <SupportChat
+      user={user ? { fullName, firstName: (fullName || user.email || 'You').split(' ')[0], email: user.email ?? '', phone: user.phone ?? '' } : null}
+      booking={bookings[0] ?? null}
+    />
   )
 }

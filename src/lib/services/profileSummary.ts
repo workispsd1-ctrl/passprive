@@ -68,28 +68,11 @@ const fmtDate = (iso: string | null) => {
 }
 
 /**
- * Everything the profile drawer shows — app parity: screens/Profile.jsx
- * (users row, membership tier, Privé Credits balance, stamps collected,
- * upcoming dining bookings + store appointments, latest bill payments).
+ * Upcoming dining bookings + store appointments, soonest first — app parity:
+ * Profile.jsx "Active bookings" (also the support chat's booking card).
  */
-export async function getProfileSummary(): Promise<ProfileSummary | null> {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return null
-
-  const [{ data: row }, membership, wallet, dining, stores, rewards, payments, cashback] = await Promise.all([
-    supabase.from('users').select('full_name, phone, email').eq('id', user.id).maybeSingle(),
-    getUserMembership(user.id),
-    getWalletBalance(user.id),
-    getUpcomingDiningBookings(user.id, 10),
-    getUserStoreBookings(user.id),
-    getUserVisitRewards().catch(() => []),
-    getBillPayments(4).catch(() => []),
-    getCashbackSummary(),
-  ])
-
-  const tierRaw = (membership?.membership_tier ?? 'none').trim()
-  const active = !!tierRaw && tierRaw.toLowerCase() !== 'none'
+export async function getActiveBookings(userId: string): Promise<ProfileBooking[]> {
+  const [dining, stores] = await Promise.all([getUpcomingDiningBookings(userId, 10), getUserStoreBookings(userId)])
   const now = Date.now()
 
   const bookings = [
@@ -125,6 +108,35 @@ export async function getProfileSummary(): Promise<ProfileSummary | null> {
       })),
   ].sort((a, b) => a.when - b.when)
 
+  return bookings.map(b => ({
+    key: b.key, href: b.href, name: b.name, image: b.image, overline: b.overline,
+    kind: b.kind, date: b.date, time: b.time, guests: b.guests, status: b.status,
+  }))
+}
+
+/**
+ * Everything the profile drawer shows — app parity: screens/Profile.jsx
+ * (users row, membership tier, Privé Credits balance, stamps collected,
+ * upcoming dining bookings + store appointments, latest bill payments).
+ */
+export async function getProfileSummary(): Promise<ProfileSummary | null> {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return null
+
+  const [{ data: row }, membership, wallet, activeBookings, rewards, payments, cashback] = await Promise.all([
+    supabase.from('users').select('full_name, phone, email').eq('id', user.id).maybeSingle(),
+    getUserMembership(user.id),
+    getWalletBalance(user.id),
+    getActiveBookings(user.id),
+    getUserVisitRewards().catch(() => []),
+    getBillPayments(4).catch(() => []),
+    getCashbackSummary(),
+  ])
+
+  const tierRaw = (membership?.membership_tier ?? 'none').trim()
+  const active = !!tierRaw && tierRaw.toLowerCase() !== 'none'
+
   return {
     name: row?.full_name?.trim() || (user.user_metadata?.full_name as string | undefined) || 'PassPrivé member',
     contact: row?.phone || user.phone || row?.email || user.email || '',
@@ -136,10 +148,7 @@ export async function getProfileSummary(): Promise<ProfileSummary | null> {
     credits: Math.round(cashback ? cashback.balance : Number(wallet?.balance ?? 0)),
     // app parity: stamps = paid visits across repeat-reward restaurants
     stamps: rewards.reduce((sum, r) => sum + (r.reward.enabled ? Number(r.reward.visitCount) || 0 : 0), 0),
-    activeBookings: bookings.map(b => ({
-      key: b.key, href: b.href, name: b.name, image: b.image, overline: b.overline,
-      kind: b.kind, date: b.date, time: b.time, guests: b.guests, status: b.status,
-    })),
+    activeBookings,
     recentPayments: payments,
   }
 }

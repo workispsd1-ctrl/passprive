@@ -1,8 +1,12 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Check, Loader2, SendHorizontal } from 'lucide-react'
+import { useRouter } from 'next/navigation'
+import { ChevronLeft, ChevronRight, CircleCheck, Loader2, MessageSquareText, SendHorizontal } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { PROFILE_UNIT } from '@/components/sections/profile/units'
+import { BookingCard } from '@/components/sections/profile/ProfileActiveBookings'
+import type { ProfileBooking } from '@/lib/services/profileSummary'
 
 /**
  * Live support chat — app parity: screens/SupportChatScreen.jsx +
@@ -13,13 +17,10 @@ import { cn } from '@/lib/utils'
  */
 
 const STATUS = { OPEN: 'OPEN', HANDOFF_REQUESTED: 'HANDOFF_REQUESTED', HANDED_OFF: 'HANDED_OFF', RESOLVED: 'RESOLVED', CLOSED: 'CLOSED' } as const
-const ASSISTANT_NAME = 'Lona'
-const BOOKING_OPTIONS_PAGE_SIZE = 3
 const GUEST_ID_KEY = 'support_chat_guest_identifier'
 const AGENT_POLL_MS = 4000
 
 type Msg = { id: string; role: string; message: string; created_at: string; pending?: boolean; failed?: boolean }
-type BookingOption = { id: string; title: string; statusLabel: string; bookingRef: string }
 type ChatResponse = { chat_id?: string; status?: string; ai_enabled?: boolean; ai_disabled?: boolean; handoff_requested?: boolean; response?: string; messages?: unknown[]; conversation?: { status?: string } }
 
 const aiEnabledFor = (status: string) => status === STATUS.OPEN || status === STATUS.HANDOFF_REQUESTED
@@ -91,7 +92,50 @@ function dayLabel(iso: string) {
 }
 const time12 = (iso: string) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
 
-export function SupportChat({ user }: { user: { firstName: string; fullName: string; email: string; phone: string } | null }) {
+
+/*
+ * Figma "Flow - Chat with us · 01–05 Desktop 1920" (css.txt): nav 80 tall at
+ * 32 with a rule at 128; a 480 left column (welcome, upcoming booking, help
+ * topics) and a 1048 conversation column at 700. Lengths are design px
+ * through `--u` (exact at 1920, proportional on other desktops), phones in px.
+ *
+ *   01 Help topics   — nothing said yet
+ *   02 Booking help  — "My booking" asks which booking before connecting
+ *   03 Connecting    — handed to the team, no specialist reply yet
+ *   04 Live support  — specialist replies; "That's all, thank you"
+ *   05 Resolved      — the team resolved / closed the chat
+ */
+const INK = 'text-[#1D1B20]'
+const MUTED = 'text-[#605D64]'
+const T_12 = cn('text-[calc(12*var(--u))] leading-18 max-lg:text-[12px]', MUTED)
+const T_14 = cn('text-[calc(14*var(--u))] leading-20 max-lg:text-[13px] max-lg:leading-18', MUTED)
+const T_16 = 'text-[calc(16*var(--u))] leading-24 max-lg:text-[15px] max-lg:leading-22'
+const T_H2 = cn('text-[calc(28*var(--u))] leading-36 font-bold max-lg:text-[22px] max-lg:leading-30', INK)
+const T_H3 = cn('text-[calc(24*var(--u))] leading-32 font-bold max-lg:text-[20px] max-lg:leading-28', INK)
+const BTN = 'inline-flex h-54 w-360 shrink-0 items-center justify-center rounded-[calc(27*var(--u))] text-[calc(16*var(--u))] leading-21 font-semibold tracking-[-0.02em] transition-colors disabled:opacity-60 max-lg:h-48 max-lg:w-full max-lg:rounded-[24px] max-lg:text-[15px]'
+const BTN_PRIMARY = cn(BTN, 'bg-[#FF4800] text-white hover:bg-[#E64100]')
+const BTN_OUTLINE = cn(BTN, 'border border-[#FF4800] bg-white text-[#FF4800] hover:bg-[#FFF4EF]')
+
+const TOPICS = [
+  { label: 'My booking', message: 'I need help with my booking.' },
+  { label: 'Payments & rewards', message: 'I need help with payments & rewards.' },
+  { label: 'Membership & account', message: 'I need help with my membership & account.' },
+  { label: 'Something else', message: 'I have another question.' },
+] as const
+
+const bookingWhen = (b: ProfileBooking) => [b.date, b.time].filter(Boolean).join(' · ')
+const bookingParty = (b: ProfileBooking) => [b.guests ? `${b.guests} Guest${b.guests === 1 ? '' : 's'}` : '', titleCase(b.status)].filter(Boolean).join(' · ')
+const titleCase = (v: string) => v.toLowerCase().replace(/[_-]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
+const bookingMessage = (b: ProfileBooking) =>
+  `I need help with my booking at ${b.name} on ${b.date}${b.time ? ` at ${b.time}` : ''}${b.guests ? ` for ${b.guests} guest${b.guests === 1 ? '' : 's'}` : ''} (${titleCase(b.status)}).`
+
+/** the team's replies — anything not from the user or the AI assistant */
+const isSpecialist = (m: Msg) => m.role !== 'user' && m.role !== 'assistant' && m.role !== 'system'
+
+type User = { firstName: string; fullName: string; email: string; phone: string }
+
+export function SupportChat({ user, booking }: { user: User | null; booking: ProfileBooking | null }) {
+  const router = useRouter()
   const [initializing, setInitializing] = useState(true)
   const [chatId, setChatId] = useState('')
   const [guestId, setGuestId] = useState('')
@@ -102,11 +146,12 @@ export function SupportChat({ user }: { user: { firstName: string; fullName: str
   const [input, setInput] = useState('')
   const [sending, setSending] = useState(false)
   const [errorText, setErrorText] = useState('')
-  const [promptDismissed, setPromptDismissed] = useState(false)
-  const [options, setOptions] = useState<BookingOption[]>([])
-  const [optionsLimit, setOptionsLimit] = useState(BOOKING_OPTIONS_PAGE_SIZE)
-  const [optionsLoadedFor, setOptionsLoadedFor] = useState<number | null>(null)
-  const [optionsHasMore, setOptionsHasMore] = useState(false)
+  // 02 — "My booking" asks about the upcoming booking before connecting
+  const [askingBooking, setAskingBooking] = useState(false)
+  // the booking this chat is about (banner + handoff summary)
+  const [contextBooking, setContextBooking] = useState<ProfileBooking | null>(null)
+  // 03 — "Back to conversation" while waiting for a specialist
+  const [showTranscript, setShowTranscript] = useState(false)
   const [welcomeAt, setWelcomeAt] = useState(() => new Date().toISOString())
   const listRef = useRef<HTMLDivElement>(null)
   const inFlight = useRef(false)
@@ -167,30 +212,12 @@ export function SupportChat({ user }: { user: { firstName: string; fullName: str
     setupSession()
   }, [setupSession])
 
-  // live-agent mode: re-read the conversation so the agent's replies show up
+  // live-agent mode: re-read the conversation so the specialist's replies show up
   useEffect(() => {
-    if (!chatId || !aiDisabled || status === STATUS.CLOSED) return
+    if (!chatId || !aiDisabled || status === STATUS.CLOSED || status === STATUS.RESOLVED) return
     const timer = setInterval(() => loadTranscript(chatId, guestId), AGENT_POLL_MS)
     return () => clearInterval(timer)
   }, [chatId, aiDisabled, status, guestId, loadTranscript])
-
-  // opening prompt: the user's own recent bookings (signed-in only, like the app)
-  const showBookingPrompt = !initializing && messages.length === 0 && !promptDismissed && status === STATUS.OPEN
-  const optionsLoading = showBookingPrompt && !!user && optionsLoadedFor !== optionsLimit
-  useEffect(() => {
-    if (!showBookingPrompt || !user) return
-    let active = true
-    fetch(`/api/support-chat/bookings?limit=${optionsLimit}`, { cache: 'no-store' })
-      .then(r => r.json())
-      .then((d: { options?: BookingOption[]; hasMore?: boolean }) => {
-        if (!active) return
-        setOptions(d.options ?? [])
-        setOptionsHasMore(!!d.hasMore)
-      })
-      .catch(() => { if (active) { setOptions([]); setOptionsHasMore(false) } })
-      .finally(() => { if (active) setOptionsLoadedFor(optionsLimit) })
-    return () => { active = false }
-  }, [showBookingPrompt, user, optionsLimit])
 
   const send = useCallback(async (text?: string, confirmHandoff = false) => {
     const messageText = String(text ?? input).trim()
@@ -224,6 +251,7 @@ export function SupportChat({ user }: { user: { firstName: string; fullName: str
       setStatus(nextStatus)
       setHandoffRequested(!!resp.handoff_requested)
       setAiDisabled(nextAiDisabled)
+      if (nextAiDisabled && shouldConfirm) setShowTranscript(false)
       setMessages(prev => {
         const confirmed = prev.map(m => (m.id === localId ? { ...m, pending: false } : m))
         // with a live agent, keep the message pending until the transcript echoes it
@@ -247,164 +275,318 @@ export function SupportChat({ user }: { user: { firstName: string; fullName: str
     }
   }, [chatId, guestId, handoffRequested, input, retry, status, user])
 
-  const quickReply = (text: string) => { setPromptDismissed(true); send(text) }
+  const pickTopic = (topic: (typeof TOPICS)[number]) => {
+    if (topic.label === 'My booking' && booking && !aiDisabled) {
+      setAskingBooking(true)
+      return
+    }
+    setAskingBooking(false)
+    send(topic.message)
+  }
 
-  const reopen = async () => {
+  // 02 → 03: send the booking to the team and ask for a specialist
+  const connectAboutBooking = (b: ProfileBooking) => {
+    setAskingBooking(false)
+    setContextBooking(b)
+    send(bookingMessage(b), true)
+  }
+
+  const startOver = () => {
     setMessages([])
     setChatId('')
     setStatus(STATUS.OPEN)
-    setPromptDismissed(false)
-    setOptionsLimit(BOOKING_OPTIONS_PAGE_SIZE)
+    setAskingBooking(false)
+    setContextBooking(null)
+    setShowTranscript(false)
+    handoffNoticeShown.current = false
     setWelcomeAt(new Date().toISOString())
     retry()
   }
 
-  const closed = status === STATUS.CLOSED
+  const ended = status === STATUS.RESOLVED || status === STATUS.CLOSED
+  const specialistJoined = messages.some(isSpecialist)
+  // handed over to the team and no specialist has replied yet
+  const waiting = aiDisabled && !ended && !specialistJoined
+  const phase: 'topics' | 'chat' | 'connecting' | 'ended' =
+    ended ? 'ended'
+    : waiting && !showTranscript ? 'connecting'
+    : messages.length > 0 || askingBooking ? 'chat'
+    : 'topics'
+
+  const firstName = user?.firstName || ''
   const items = useMemo(() => {
-    const leading: Msg[] = showBookingPrompt
-      ? [
-          { id: 'welcome-msg', role: 'assistant', message: `Hi ${user?.fullName || 'there'}! Welcome to chat support.`, created_at: welcomeAt },
-          { id: 'booking-prompt-msg', role: 'assistant', message: 'Please select the booking you are facing issue with:', created_at: welcomeAt },
-        ]
-      : []
-    const trailing: Msg[] = closed
-      ? [{ id: 'closed-msg', role: 'assistant', message: 'The conversation has been closed due to inactivity.', created_at: messages.at(-1)?.created_at || welcomeAt }]
+    const leading: Msg[] = messages.length > 0 || askingBooking
+      ? [{ id: 'welcome-msg', role: 'assistant', message: `Hi${firstName ? ` ${firstName}` : ''}! I’m here to help with your bookings, payments and membership.`, created_at: messages[0]?.created_at || welcomeAt }]
       : []
     let lastDay = ''
     let lastRole = ''
-    return [...leading, ...messages, ...trailing].flatMap(m => {
-      const out: ({ type: 'divider'; id: string; label: string } | { type: 'msg'; msg: Msg; showLabel: boolean })[] = []
+    let joined = false
+    type Item = { type: 'divider'; id: string; label: string } | { type: 'msg'; msg: Msg; showLabel: boolean }
+    return [...leading, ...messages].flatMap(m => {
+      const out: Item[] = []
       if (dayKey(m.created_at) !== lastDay) {
         lastDay = dayKey(m.created_at)
         lastRole = ''
-        out.push({ type: 'divider', id: `d-${lastDay}`, label: dayLabel(m.created_at) })
+        out.push({ type: 'divider', id: `d-${lastDay}`, label: `${dayLabel(m.created_at)} · ${time12(m.created_at)}` })
+      }
+      if (isSpecialist(m) && !joined) {
+        joined = true
+        lastRole = ''
+        out.push({ type: 'divider', id: `joined-${m.id}`, label: `Support specialist joined · ${time12(m.created_at)}` })
       }
       out.push({ type: 'msg', msg: m, showLabel: m.role !== lastRole })
       lastRole = m.role
       return out
     })
-  }, [showBookingPrompt, user, welcomeAt, closed, messages])
+  }, [messages, askingBooking, firstName, welcomeAt])
 
   useEffect(() => {
     const el = listRef.current
     if (el) el.scrollTop = el.scrollHeight
-  }, [items.length, optionsLoading])
+  }, [items.length, askingBooking, phase])
 
-  if (initializing) {
-    return (
-      <div className='flex flex-1 flex-col items-center justify-center gap-2 py-24 text-sm text-[#605D64]'>
-        <Loader2 className='h-5 w-5 animate-spin text-brand' />
-        Loading support chat...
-      </div>
-    )
-  }
+  const back = () => (window.history.length > 1 ? router.back() : router.push('/'))
+  const endedAt = messages.at(-1)?.created_at
 
   return (
-    <div className='flex min-h-0 flex-1 flex-col'>
-      {errorText && (
-        <button type='button' onClick={retry} className='mt-3 rounded-xl bg-red-50 px-4 py-2.5 text-left text-[13px] text-red-600'>
-          {errorText} Tap to retry.
+    <main className={cn(PROFILE_UNIT, 'bg-white px-172 pt-32 pb-80 font-(family-name:--font-dm-sans) max-lg:px-16 max-lg:pt-12 max-lg:pb-40')}>
+      {/* Chat navigation — 80 tall, 16 gap; Navigation divider 16 under it */}
+      <header className='flex h-80 items-center gap-16 border-b border-[#E6E0E9] max-lg:h-64 max-lg:gap-12'>
+        <button type='button' aria-label='Back' onClick={back} className='flex size-40 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-[#F5EFF7]'>
+          <ChevronLeft className='size-20 text-[#938F96] opacity-87' strokeWidth={2.4} />
         </button>
-      )}
-
-      <div ref={listRef} className='min-h-0 flex-1 overflow-y-auto py-4'>
-        {items.map(item => {
-          if (item.type === 'divider') {
-            return <p key={item.id} className='my-3 text-center text-[12px] font-medium text-[#605D64]'>{item.label}</p>
-          }
-          const { msg } = item
-          const isUser = msg.role === 'user'
-          const bubble = (
-            <div
-              className={cn(
-                'max-w-[80%] border px-3.5 py-2.5 text-[14px] leading-5 whitespace-pre-wrap text-black',
-                isUser
-                  ? 'rounded-[16px_4px_16px_16px] border-[#D5D5D5] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.08)]'
-                  : 'rounded-[4px_16px_16px_16px] border-[rgba(240,90,40,0.15)] bg-[rgba(240,90,40,0.15)]',
-                msg.pending && 'opacity-70',
-                msg.failed && 'border-red-300',
-              )}
-            >
-              {msg.message}
-              {msg.pending ? <p className='mt-1 text-[11px] text-[#605D64]'>Sending...</p>
-                : msg.failed ? <p className='mt-1 text-[11px] text-red-600'>Failed. Tap to retry.</p>
-                : <p className='mt-1 text-right text-[11px] text-[#605D64]'>{time12(msg.created_at)}</p>}
-            </div>
-          )
-          return (
-            <div key={msg.id} className='mb-2'>
-              {item.showLabel && (
-                <p className={cn('mb-1 text-[11px] font-semibold tracking-wide text-[#605D64] uppercase', isUser ? 'text-right' : 'text-left')}>
-                  {isUser ? user?.firstName || 'You' : ASSISTANT_NAME}
-                </p>
-              )}
-              <div className={cn('flex', isUser ? 'justify-end' : 'justify-start')}>
-                {msg.failed ? <button type='button' onClick={() => send(msg.message)} className='contents'>{bubble}</button> : bubble}
-              </div>
-            </div>
-          )
-        })}
-
-        {showBookingPrompt && (
-          <div className='mt-2 overflow-hidden rounded-2xl border border-[#E6E0E9] bg-[#FFFBFF] text-[14px]'>
-            {options.map(o => (
-              <button key={o.id} type='button' onClick={() => quickReply(`Booking ID-${o.bookingRef} at ${o.title}`)} className='block w-full border-b border-[#E6E0E9] px-4 py-3 text-left hover:bg-[#FAF6FC]'>
-                <span className='block font-semibold text-black'>{o.title}</span>
-                <span className='block text-[12px] text-[#605D64]'>Status-{o.statusLabel}</span>
-                <span className='block text-[12px] text-[#605D64]'>Booking ID-{o.bookingRef}</span>
-              </button>
-            ))}
-            {optionsLoading && <div className='flex justify-center border-b border-[#E6E0E9] py-3'><Loader2 className='h-4 w-4 animate-spin text-brand' /></div>}
-            {!optionsLoading && optionsHasMore && (
-              <button type='button' onClick={() => setOptionsLimit(l => l + BOOKING_OPTIONS_PAGE_SIZE)} className='block w-full border-b border-[#E6E0E9] px-4 py-3 text-left font-medium hover:bg-[#FAF6FC]'>
-                Load more transactions
-              </button>
-            )}
-            <button type='button' onClick={() => quickReply('I need help with a bill payment made at a restaurant')} className='block w-full border-b border-[#E6E0E9] px-4 py-3 text-left font-medium hover:bg-[#FAF6FC]'>
-              I need help with a bill payment made at a restaurant
-            </button>
-            <button type='button' onClick={() => quickReply('I have other query')} className='block w-full px-4 py-3 text-left font-medium hover:bg-[#FAF6FC]'>
-              I have other query
-            </button>
-          </div>
-        )}
-
-        {closed && (
-          <div className='mx-auto mt-3 flex w-fit items-center gap-2 rounded-full bg-[#E8F5E9] px-3 py-1.5 text-[12px] font-semibold text-[#2E7D32]'>
-            <span className='flex h-4 w-4 items-center justify-center rounded-full bg-[#2E7D32]'><Check className='h-2.5 w-2.5 text-white' strokeWidth={3} /></span>
-            This conversation has been closed
-          </div>
-        )}
-      </div>
-
-      {closed ? (
-        <div className='flex items-center justify-between rounded-2xl border-t border-[#E6E0E9] bg-[#FFF3D6] px-4 py-4'>
-          <p className='text-[15px] font-semibold text-black'>Still have an issue ?</p>
-          <button type='button' onClick={reopen} className='text-[15px] font-bold text-black underline'>Chat with us</button>
+        <div className='flex min-w-0 flex-1 flex-col'>
+          <h1 className={T_H3}>Chat with us</h1>
+          <p className={T_14}>Privé Plus support{specialistJoined && !ended && aiDisabled ? ' · Connected' : ''}</p>
         </div>
-      ) : (
-        <form
-          onSubmit={e => { e.preventDefault(); setPromptDismissed(true); send() }}
-          className='flex items-end gap-2 border-t border-[#E6E0E9] bg-white pt-3'
+        <MessageSquareText aria-hidden className='size-24 shrink-0 text-[#938F96]' strokeWidth={1.8} />
+      </header>
+
+      {/* 48 under the rule: 480 left column, 48 gap, 1048 conversation */}
+      <div className='mt-47 flex items-start gap-48 max-lg:mt-20 max-lg:flex-col max-lg:items-stretch max-lg:gap-24'>
+        <aside className={cn('flex w-480 shrink-0 flex-col max-lg:w-full', phase !== 'topics' && 'max-lg:hidden')}>
+          <div className='flex flex-col gap-8'>
+            <h2 className={T_H2}>Hi{firstName ? ` ${firstName}` : ' there'}, how can we help?</h2>
+            <p className={cn(T_16, MUTED)}>Choose a topic to start a conversation with our support team.</p>
+          </div>
+          {booking && (
+            // Figma card is 480 wide — the profile's 528 card at 480/528
+            <div className='mt-48 lg:[--spacing:var(--u)] lg:[--u:calc(100vw/1920*480/528)] max-lg:mt-20'>
+              <BookingCard b={booking} />
+            </div>
+          )}
+          {phase === 'topics' ? (
+            <p className={cn(T_12, 'mt-40 max-lg:mt-12')}>Your conversations stay saved here.</p>
+          ) : (
+            <div className='mt-48 flex flex-col gap-8 max-lg:hidden'>
+              <h3 className={cn(T_16, 'font-bold', INK)}>What is your question about?</h3>
+              <TopicList compact onPick={pickTopic} disabled={sending || !chatId} />
+            </div>
+          )}
+        </aside>
+
+        {/* Conversation — 1048 × 640, then the actions */}
+        <section className='flex w-1048 min-w-0 flex-col lg:h-[calc(800*var(--u))] max-lg:w-full'>
+          {initializing ? (
+            <div className={cn(T_14, 'flex flex-1 flex-col items-center justify-center gap-8 py-96')}>
+              <Loader2 className='size-20 animate-spin text-[#FF4800]' />
+              Loading support chat…
+            </div>
+          ) : (
+            <>
+              {errorText && (
+                <button type='button' onClick={retry} className='mx-48 mt-16 rounded-[calc(12*var(--u))] bg-red-50 px-16 py-10 text-left text-[calc(14*var(--u))] text-red-600 max-lg:mx-0 max-lg:text-[13px]'>
+                  {errorText} Tap to retry.
+                </button>
+              )}
+
+              {phase === 'topics' && (
+                <>
+                  <div className='flex flex-1 flex-col gap-24 px-48 pt-48 max-lg:px-0 max-lg:pt-0 max-lg:gap-12'>
+                    <h2 className={T_H3}>What is your question about?</h2>
+                    <TopicList onPick={pickTopic} disabled={!chatId} />
+                  </div>
+                  {booking && (
+                    <div className='px-48 pt-24 max-lg:px-0'>
+                      <button type='button' disabled={!chatId} onClick={() => setAskingBooking(true)} className={BTN_PRIMARY}>Chat about this booking</button>
+                    </div>
+                  )}
+                </>
+              )}
+
+              {phase === 'connecting' && (
+                <div className='flex flex-1 flex-col items-center gap-32 p-48 text-center max-lg:gap-20 max-lg:px-0 max-lg:py-24'>
+                  <div className='flex flex-col items-center gap-12'>
+                    <span className='flex size-64 items-center justify-center rounded-full bg-[#FFFBFF]'>
+                      <MessageSquareText aria-hidden className='size-24 text-[#605D64]' strokeWidth={1.8} />
+                    </span>
+                    <h2 className={T_H2}>You’re in the right place</h2>
+                    <p className={cn(T_16, MUTED)}>We’re connecting you with a support specialist.</p>
+                  </div>
+                  <div className='flex w-600 max-w-full flex-col gap-16 rounded-[calc(12*var(--u))] border border-[#E6E0E9] p-24 text-left max-lg:w-full max-lg:rounded-[12px] max-lg:p-16'>
+                    <h3 className={cn('text-[calc(18*var(--u))] leading-26 font-bold max-lg:text-[16px] max-lg:leading-24', INK)}>
+                      {contextBooking ? 'Booking assistance' : 'Support request'}
+                    </h3>
+                    {contextBooking && (
+                      <p className={cn(T_16, MUTED)}>
+                        {contextBooking.name} · {bookingWhen(contextBooking)}
+                        <br />
+                        {bookingParty(contextBooking)}
+                      </p>
+                    )}
+                    <div className='h-px bg-[#E6E0E9]' />
+                    <p className={cn(T_14, 'flex items-center gap-8 font-semibold')}>
+                      <CircleCheck aria-hidden className='size-20 shrink-0 text-[#30A70D]' strokeWidth={2} />
+                      {contextBooking ? 'Conversation & booking details shared' : 'Conversation shared'}
+                    </p>
+                  </div>
+                  <p className={cn(T_14, 'font-semibold', INK)}>Finding an available specialist…</p>
+                  <div className='mt-auto flex flex-col items-center gap-8 max-lg:w-full'>
+                    <button type='button' onClick={() => setShowTranscript(true)} className={BTN_OUTLINE}>Back to conversation</button>
+                    <p className={T_12}>Your messages will stay saved.</p>
+                  </div>
+                </div>
+              )}
+
+              {phase === 'ended' && (
+                <div className='flex flex-1 flex-col items-center gap-24 px-32 pt-32 text-center max-lg:px-0 max-lg:pt-24'>
+                  <div className='flex flex-col items-center gap-8'>
+                    <CircleCheck aria-hidden className='size-40 text-[#30A70D]' strokeWidth={2} />
+                    <h2 className={T_H2}>{status === STATUS.RESOLVED ? `All sorted${firstName ? `, ${firstName}` : ''}` : 'This conversation has been closed'}</h2>
+                    <p className={cn(T_16, MUTED)}>
+                      {status === STATUS.RESOLVED ? 'We’re happy we could help.' : 'It was closed due to inactivity.'}
+                    </p>
+                    {endedAt && <p className={T_12}>Conversation ended · {time12(endedAt)}</p>}
+                  </div>
+                  <p className={T_12}>You can return to Chat with us whenever you need a hand.</p>
+                  <button type='button' onClick={startOver} className={cn(BTN_PRIMARY, 'mt-auto')}>Start a new chat</button>
+                </div>
+              )}
+
+              {phase === 'chat' && (
+                <>
+                  <div ref={listRef} className='flex min-h-0 flex-1 flex-col gap-24 overflow-y-auto px-48 pt-48 pb-24 max-lg:max-h-[60dvh] max-lg:gap-16 max-lg:px-0 max-lg:pt-0'>
+                    {contextBooking && (
+                      <div className='flex flex-col gap-4 rounded-[calc(12*var(--u))] bg-[#FFFBFF] p-16 max-lg:rounded-[12px]'>
+                        <p className={cn(T_16, 'font-bold', INK)}>{contextBooking.name} · {titleCase(contextBooking.status)}</p>
+                        <p className={T_14}>{[bookingWhen(contextBooking), contextBooking.guests ? `${contextBooking.guests} Guest${contextBooking.guests === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ')}</p>
+                      </div>
+                    )}
+                    {items.map(item =>
+                      item.type === 'divider' ? (
+                        <p key={item.id} className={cn(T_12, 'text-center')}>{item.label}</p>
+                      ) : (
+                        <Bubble key={item.msg.id} msg={item.msg} showLabel={item.showLabel} onRetry={() => send(item.msg.message)} />
+                      ),
+                    )}
+                    {askingBooking && booking && (
+                      <>
+                        <Bubble msg={{ id: 'ask-user', role: 'user', message: 'I need help with my booking.', created_at: welcomeAt }} showLabel />
+                        <div className='flex flex-col items-start gap-8'>
+                          <p className={cn(T_12, 'font-semibold')}>Privé Plus assistant</p>
+                          <div className='flex w-600 max-w-full flex-col gap-12 rounded-[calc(12*var(--u))] bg-[#FFFBFF] p-16 max-lg:w-full max-lg:rounded-[12px]'>
+                            <p className={cn(T_16, INK)}>Is this the booking you need help with?</p>
+                            <div className='flex flex-col gap-4 rounded-[calc(8*var(--u))] border border-[#E6E0E9] bg-white p-16 max-lg:rounded-[8px]'>
+                              <p className={cn('text-[calc(18*var(--u))] leading-26 font-bold max-lg:text-[16px]', INK)}>{booking.name}</p>
+                              <p className={T_14}>{bookingWhen(booking)}</p>
+                              <p className={T_14}>{bookingParty(booking)}</p>
+                            </div>
+                          </div>
+                        </div>
+                      </>
+                    )}
+                  </div>
+
+                  {/* Chat actions */}
+                  {askingBooking && booking ? (
+                    <div className='flex gap-16 px-48 pt-24 max-lg:flex-col max-lg:gap-10 max-lg:px-0'>
+                      <button type='button' disabled={sending || !chatId} onClick={() => connectAboutBooking(booking)} className={BTN_PRIMARY}>Yes, connect me to support</button>
+                      <button type='button' onClick={() => setAskingBooking(false)} className={BTN_OUTLINE}>No, choose another topic</button>
+                    </div>
+                  ) : (
+                    <div className='flex flex-col items-end gap-18 px-48 max-lg:gap-12 max-lg:px-0 max-lg:pt-12'>
+                      <form
+                        onSubmit={e => { e.preventDefault(); send() }}
+                        className='flex h-54 w-full items-center gap-12 rounded-full border border-[#E6E0E9] pr-8 pl-16 focus-within:border-[#FF4800] max-lg:h-48'
+                      >
+                        <input
+                          value={input}
+                          onChange={e => setInput(e.target.value)}
+                          placeholder='Type a message…'
+                          aria-label='Message'
+                          className={cn(T_16, INK, 'h-full min-w-0 flex-1 bg-transparent outline-none placeholder:text-[#605D64]')}
+                        />
+                        <button
+                          type='submit'
+                          aria-label='Send'
+                          disabled={!input.trim() || sending || !chatId}
+                          className='flex size-40 shrink-0 items-center justify-center rounded-full bg-[#FF4800] text-white transition-opacity disabled:opacity-30 max-lg:size-36'
+                        >
+                          {sending ? <Loader2 className='size-18 animate-spin' /> : <SendHorizontal className='size-18' />}
+                        </button>
+                      </form>
+                      {specialistJoined && aiDisabled && (
+                        <button type='button' disabled={sending} onClick={() => send('That’s all, thank you')} className={cn(BTN_PRIMARY, 'w-280')}>
+                          That’s all, thank you
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </>
+              )}
+            </>
+          )}
+        </section>
+      </div>
+    </main>
+  )
+}
+
+/** Topic list — 1 #E6E0E9, radius 12; 72 rows (48 in the left column). */
+function TopicList({ onPick, disabled, compact }: { onPick: (t: (typeof TOPICS)[number]) => void; disabled?: boolean; compact?: boolean }) {
+  return (
+    <div className='flex flex-col overflow-hidden rounded-[calc(12*var(--u))] border border-[#E6E0E9] max-lg:rounded-[12px]'>
+      {TOPICS.map((t, i) => (
+        <button
+          key={t.label}
+          type='button'
+          disabled={disabled}
+          onClick={() => onPick(t)}
+          className={cn(
+            'flex w-full items-center gap-12 text-left transition-colors hover:bg-[#FFFBFF] disabled:opacity-60',
+            compact ? 'h-48 px-16' : 'h-72 px-24 max-lg:h-56 max-lg:px-16',
+            i > 0 && 'border-t border-[#E6E0E9]',
+          )}
         >
-          <textarea
-            value={input}
-            onChange={e => setInput(e.target.value)}
-            onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); setPromptDismissed(true); send() } }}
-            rows={1}
-            placeholder={aiDisabled ? 'Message support team...' : 'Type your message...'}
-            className='max-h-32 min-h-11 flex-1 resize-none rounded-3xl border border-[#E6E0E9] px-4 py-2.5 text-[14px] text-black outline-none focus:border-brand'
-          />
-          <button
-            type='submit'
-            aria-label='Send'
-            disabled={!input.trim() || sending || !chatId}
-            className='flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand text-white disabled:opacity-40'
-          >
-            {sending ? <Loader2 className='h-5 w-5 animate-spin' /> : <SendHorizontal className='h-5 w-5' />}
-          </button>
-        </form>
+          <span className={cn(T_16, 'flex-1 font-semibold', INK)}>{t.label}</span>
+          <ChevronRight aria-hidden className='size-18 shrink-0 text-[#938F96] opacity-87' strokeWidth={2} />
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** Message — 12/18 sender label, 16 padding, radius 12, 600 max; yours #172545 on the right. */
+function Bubble({ msg, showLabel, onRetry }: { msg: Msg; showLabel: boolean; onRetry?: () => void }) {
+  const mine = msg.role === 'user'
+  const label = mine ? 'You' : isSpecialist(msg) ? 'Privé Plus support' : 'Privé Plus assistant'
+  const body = (
+    <div
+      className={cn(
+        'max-w-600 rounded-[calc(12*var(--u))] p-16 text-[calc(16*var(--u))] leading-24 whitespace-pre-wrap max-lg:max-w-[85%] max-lg:rounded-[12px] max-lg:p-12 max-lg:text-[15px] max-lg:leading-22',
+        mine ? 'w-600 bg-[#172545] text-white max-lg:w-auto' : 'bg-[#FFFBFF] text-[#1D1B20]',
+        msg.pending && 'opacity-70',
+        msg.failed && 'ring-1 ring-red-400',
       )}
+    >
+      {msg.message}
+      {msg.failed && <span className='mt-4 block text-[calc(12*var(--u))] text-red-300 max-lg:text-[12px]'>Not sent. Tap to retry.</span>}
+    </div>
+  )
+  return (
+    <div className={cn('flex flex-col gap-8', mine ? 'items-end' : 'items-start')}>
+      {showLabel && <p className={cn(T_12, 'font-semibold')}>{label}</p>}
+      {msg.failed ? <button type='button' onClick={onRetry} className='contents'>{body}</button> : body}
     </div>
   )
 }
