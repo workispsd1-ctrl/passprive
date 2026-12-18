@@ -2,6 +2,10 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   reactCompiler: true,
+  // Dev only: `localhost:3000` can be taken by another local app, so the site is
+  // also opened as 127.0.0.1 / the LAN address. Next 16 blocks dev assets for any
+  // host but localhost unless listed, which leaves the page un-hydrated (dead buttons).
+  allowedDevOrigins: ['127.0.0.1', '192.168.0.190'],
   images: {
     remotePatterns: [
       { protocol: 'https', hostname: 'slhjiyxfjplbyhmrqgyy.supabase.co', pathname: '/**' },

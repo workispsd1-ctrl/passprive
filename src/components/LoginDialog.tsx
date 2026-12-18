@@ -54,6 +54,7 @@ export default function LoginDialog({
   open: openProp,
   onOpenChange: onOpenChangeProp,
   hideTrigger = false,
+  inline,
 }: {
   variant?: 'hero'
   triggerClassName?: string
@@ -61,11 +62,16 @@ export default function LoginDialog({
   open?: boolean
   onOpenChange?: (open: boolean) => void
   hideTrigger?: boolean
+  /**
+   * Render the card inside this element instead of as a pop-up (Figma
+   * "Logout · Signed out"): always open, no close button, home once signed in.
+   */
+  inline?: React.RefObject<HTMLElement | null>
 } = {}) {
   const router = useRouter()
   const [openState, setOpenState] = useState(false)
   const controlled = openProp !== undefined
-  const open = controlled ? openProp : openState
+  const open = inline ? true : controlled ? openProp : openState
   const setOpen = (next: boolean) => {
     if (controlled) onOpenChangeProp?.(next)
     else setOpenState(next)
@@ -129,11 +135,19 @@ export default function LoginDialog({
 
   function handleOpenChange(next: boolean) {
     if (loading || googleLoading || emailBusy) return
+    // inline card can't close — "close" from the email screen goes back to the phone step
+    if (inline) { if (!next) { setEmailMode(false); setError('') } return }
     setOpen(next)
     if (next) reset()
   }
 
   function finish() {
+    if (inline) {
+      window.dispatchEvent(new Event('pp:auth'))
+      router.replace('/')
+      router.refresh()
+      return
+    }
     setOpen(false)
     // let listeners (e.g. a pending save) know auth changed
     window.dispatchEvent(new Event('pp:auth'))
@@ -283,8 +297,8 @@ export default function LoginDialog({
   const typing = phone.length > 0
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
-      {!hideTrigger && (
+    <Dialog open={open} onOpenChange={handleOpenChange} modal={!inline}>
+      {!hideTrigger && !inline && (
         <DialogTrigger
           render={
             <Button
@@ -312,12 +326,17 @@ export default function LoginDialog({
       {/* Figma "Authentication pop-up": 512 wide, 32 padding, 24 between blocks */}
       <DialogContent
         showCloseButton={false}
+        container={inline}
+        overlayClassName={inline ? 'hidden' : undefined}
         className={cn(
           AUTH_UNIT,
           'font-(family-name:--font-dm-sans)',
           emailMode
             ? EMAIL_CARD
             : 'flex flex-col gap-24 rounded-[calc(12*var(--u))] bg-white p-32 ring-0 shadow-[0_calc(4*var(--u))_calc(12*var(--u))_rgba(0,0,0,0.08)] sm:max-w-[512px] lg:max-w-512 max-lg:gap-20 max-lg:p-24',
+          // Figma "Log in or sign up" card on the signed-out page: 576 wide, 48 padding, radius 28, in the page flow
+          inline &&
+            'static! z-auto! max-h-none! w-full! max-w-none! translate-x-0! translate-y-0! overflow-visible! rounded-[calc(28*var(--u))]! shadow-[0_calc(-4*var(--u))_calc(20*var(--u))_rgba(0,0,0,0.15)]! data-open:animate-none! lg:p-48! max-lg:rounded-[24px]!',
         )}
       >
         {emailMode ? (
@@ -331,8 +350,10 @@ export default function LoginDialog({
         <>
         <DialogHeading
           title={step === 'phone' ? 'Log in or sign up' : step === 'otp' ? 'OTP Verification' : 'Almost there'}
-          onClose={() => handleOpenChange(false)}
+          onClose={inline ? undefined : () => handleOpenChange(false)}
           disabled={busy}
+          // Figma signed-out card: centred 24/32
+          titleClassName={inline ? 'text-center text-[calc(24*var(--u))]! leading-32! max-lg:text-[20px]! max-lg:leading-28!' : undefined}
         />
 
         {step === 'phone' && (
@@ -535,22 +556,24 @@ function formatCountdown(s: number) {
 }
 
 /** Figma "Dialog heading": title left, close icon right. */
-function DialogHeading({ title, onClose, disabled }: { title: string; onClose: () => void; disabled?: boolean }) {
+function DialogHeading({ title, onClose, disabled, titleClassName }: { title: string; onClose?: () => void; disabled?: boolean; titleClassName?: string }) {
   return (
     <div className="flex items-center gap-16">
-      <DialogTitle className="flex-1 text-[calc(18*var(--u))] leading-[calc(26*var(--u))] font-bold text-[#605D64]">
+      <DialogTitle className={cn("flex-1 text-[calc(18*var(--u))] leading-[calc(26*var(--u))] font-bold text-[#605D64]", titleClassName)}>
         {title}
       </DialogTitle>
-      <button
-        type="button"
-        onClick={onClose}
-        disabled={disabled}
-        aria-label="Close"
-        className="-m-4 rounded-full p-4 transition-colors hover:bg-black/5 disabled:opacity-50"
-      >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/assets/auth/close.svg" alt="" width={24} height={24} className="size-24" />
-      </button>
+      {onClose && (
+        <button
+          type="button"
+          onClick={onClose}
+          disabled={disabled}
+          aria-label="Close"
+          className="-m-4 rounded-full p-4 transition-colors hover:bg-black/5 disabled:opacity-50"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/assets/auth/close.svg" alt="" width={24} height={24} className="size-24" />
+        </button>
+      )}
     </div>
   )
 }

@@ -2,13 +2,12 @@
 
 import { Fragment, useCallback, useState } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import {
   ChevronRight, CircleHelp, FileText, Heart, Info, LogOut, MessageCircle, PenLine, Receipt, Settings, Share2,
   type LucideIcon,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog'
+import { LogoutDialog } from './LogoutDialog'
 import { useHuntProgress } from '@/lib/treasureHunt'
 
 type Item =
@@ -57,17 +56,8 @@ const ROW = 'flex h-56 w-full items-center gap-12 px-16 text-left'
 
 /** My space / Support / Engage & grow / More — 356 wide, groups 32 apart, white cards with radius 24. */
 export function ProfileMenu({ className }: { className?: string }) {
-  const router = useRouter()
   const [confirmLogout, setConfirmLogout] = useState(false)
   const hunt = useHuntProgress()
-
-  const logout = useCallback(async () => {
-    const res = await fetch('/api/auth/signout', { method: 'POST' })
-    if (!res.ok) return
-    window.dispatchEvent(new Event('pp:auth'))
-    router.push('/')
-    router.refresh()
-  }, [router])
 
   // app parity: handleShareApp — Share.share({ message: 'Check out PassPrivé!' })
   const share = useCallback(async () => {
@@ -130,23 +120,8 @@ export function ProfileMenu({ className }: { className?: string }) {
         </section>
       ))}
 
-      {/* app parity: LogoutConfirmSheet.jsx */}
-      <Dialog open={confirmLogout} onOpenChange={setConfirmLogout}>
-        <DialogContent showCloseButton={false} className='block max-w-sm rounded-3xl bg-white p-6 text-center sm:max-w-sm'>
-          <DialogTitle className='text-[20px] font-bold text-[#1A1A1A]'>Breaking up already? 💔</DialogTitle>
-          <DialogDescription className='mt-2 text-[14px] leading-5 text-[#605D64]'>
-            Mauritius is way less fun without you. Are you sure you want to log out and leave the island adventure on read?
-          </DialogDescription>
-          <div className='mt-6 flex gap-3'>
-            <button type='button' onClick={() => setConfirmLogout(false)} className='h-12 flex-1 rounded-full border border-[#E6E0E9] text-[15px] font-semibold text-[#1A1A1A] hover:bg-[#FAFAFA]'>
-              Nevermind
-            </button>
-            <button type='button' onClick={logout} className='h-12 flex-1 rounded-full bg-brand text-[15px] font-semibold text-white hover:bg-brand-dark'>
-              Log Out Anyway
-            </button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      {/* Figma "Logout · Confirmation" (app parity: LogoutConfirmSheet.jsx) */}
+      <LogoutDialog open={confirmLogout} onOpenChange={setConfirmLogout} />
     </nav>
   )
 }

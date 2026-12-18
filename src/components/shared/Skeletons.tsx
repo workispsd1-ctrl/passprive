@@ -624,23 +624,6 @@ export function ProfileDetailsSkeleton() {
   )
 }
 
-/** Share feedback (FeedbackClient) — the centred question, five stars, the message box and the submit button. */
-export function FeedbackPageSkeleton() {
-  return (
-    <main className='min-h-screen' aria-busy='true'>
-      <div className='mx-auto flex max-w-md flex-col px-6 py-8'>
-        <Bone className='mx-auto h-8 w-72 rounded-full' />
-        <div className='mt-5 flex justify-center gap-2'>
-          {[0, 1, 2, 3, 4].map(i => <Bone key={i} className='size-9 rounded-full' />)}
-        </div>
-        <Bone className='mt-6 h-32 rounded-2xl' />
-        <Line className='mt-2 h-3 w-4/5' />
-        <Bone className='mt-6 h-12 rounded-full' />
-      </div>
-    </main>
-  )
-}
-
 /** Refer a friend (ReferFriendClient) — the purple reward card with its progress bar, the plate and lid, the button, then how it works. */
 export function ReferPageSkeleton() {
   return (

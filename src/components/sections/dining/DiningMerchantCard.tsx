@@ -38,6 +38,8 @@ interface Props {
   variant?: 'card' | 'bare'
   /** app parity: PromotionalCards KenBurnsImage — the photo slowly zooms and drifts; the number staggers cards */
   kenBurns?: number
+  /** grid use (Explore by Area): fill the column with a landscape photo */
+  wide?: boolean
 }
 
 /** Frame + offer-strip colour — fixed across every card, no per-card variation. */
@@ -82,6 +84,7 @@ export function DiningMerchantCard({
   chips = [],
   variant = 'card',
   kenBurns,
+  wide = false,
 }: Props) {
   const bare = variant === 'bare'
   const { isSaved, toggle, setSaved } = useSaved()
@@ -105,7 +108,10 @@ export function DiningMerchantCard({
         'group relative shrink-0 overflow-hidden font-(family-name:--font-dm-sans)',
         bare
           ? 'w-64 max-md:w-[64vw] 2xl:w-80'
-          : 'w-75 rounded-[18px] border border-white bg-white shadow-[0px_4.8px_20.4px_0px_rgba(0,0,0,0.1)] transition-shadow hover:shadow-[0px_8px_26px_0px_rgba(0,0,0,0.16)] max-md:w-[60vw] 2xl:w-95',
+          : cn(
+              'rounded-[18px] border border-white bg-white shadow-[0px_4.8px_20.4px_0px_rgba(0,0,0,0.1)] transition-shadow hover:shadow-[0px_8px_26px_0px_rgba(0,0,0,0.16)]',
+              wide ? 'w-full' : 'w-75 max-md:w-[60vw] 2xl:w-95',
+            ),
       )}
     >
       <Link
@@ -118,7 +124,7 @@ export function DiningMerchantCard({
         className={cn('relative overflow-hidden rounded-[15px]', !bare && 'mx-2 mt-1.75')}
         style={{ backgroundColor: FRAME_COLOR }}
       >
-        <div className={cn('relative overflow-hidden rounded-[15px]', bare ? 'aspect-216/150' : 'aspect-87/100')}>
+        <div className={cn('relative overflow-hidden rounded-[15px]', bare ? 'aspect-216/150' : wide ? 'aspect-427/250' : 'aspect-87/100')}>
           {image ? (
             <Image
               src={image}
@@ -133,7 +139,7 @@ export function DiningMerchantCard({
             <div className="absolute inset-0 bg-linear-to-br from-gray-200 to-gray-300" />
           )}
 
-          {!bare && <CardBadgeArt badge={cardBadge} />}
+          {!bare && <CardBadgeArt badge={cardBadge} scaleWidth={wide ? 'min(100cqw, 380px)' : undefined} />}
 
           <button
             type="button"

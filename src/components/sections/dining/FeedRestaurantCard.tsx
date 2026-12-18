@@ -10,7 +10,7 @@ import { DiningMerchantCard } from './DiningMerchantCard'
 import type { FeaturedRestaurant } from '@/lib/types/dining'
 
 /** A `restaurant_feed` row rendered as the shared dining card (distance from the user's location). */
-export function FeedRestaurantCard({ r, variant, withCost = false, kenBurns }: { r: FeaturedRestaurant; variant?: 'card' | 'bare'; /** app TrendingCard: "cuisines • MUR X for two" */ withCost?: boolean; /** slow zoom on the photo (promotional rails); the number staggers cards */ kenBurns?: number }) {
+export function FeedRestaurantCard({ r, variant, withCost = false, kenBurns, wide }: { r: FeaturedRestaurant; /** fill a grid column with a landscape photo */ wide?: boolean; variant?: 'card' | 'bare'; /** app TrendingCard: "cuisines • MUR X for two" */ withCost?: boolean; /** slow zoom on the photo (promotional rails); the number staggers cards */ kenBurns?: number }) {
   const { location } = useLocation()
   const plan = useUserPlan()
   // Measured from the location selected right now; the feed's own distance
@@ -44,6 +44,7 @@ export function FeedRestaurantCard({ r, variant, withCost = false, kenBurns }: {
       chips={getCardChips(r)}
       variant={variant}
       kenBurns={kenBurns}
+      wide={wide}
     />
   )
 }

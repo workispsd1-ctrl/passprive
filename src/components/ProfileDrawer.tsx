@@ -4,7 +4,7 @@ import { usePlatformFlags } from '@/lib/context/PlatformFlagsContext'
 import { useCallback, useEffect, useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
+import { LogoutDialog } from '@/components/sections/profile/LogoutDialog'
 import {
   ArrowLeft, BookText, ChevronRight, CircleHelp, Crown, FileText, Gift, Heart, LogOut, MessageCircle, Receipt, ReceiptText, Share2, Wallet, Star,
   LifeBuoy, Info,
@@ -68,7 +68,7 @@ interface Props {
 export function ProfileDrawer({ open, onClose, user }: Props) {
   // admin repeat-rewards switch — stamps leave the menu and the cards when it's off
   const { stampsVisible } = usePlatformFlags()
-  const router = useRouter()
+  const [confirmLogout, setConfirmLogout] = useState(false)
   const [data, setData] = useState<ProfileSummary | null>(null)
   const [failed, setFailed] = useState(false)
 
@@ -94,14 +94,11 @@ export function ProfileDrawer({ open, onClose, user }: Props) {
     }
   }, [open, onClose])
 
-  const logout = useCallback(async () => {
-    const res = await fetch('/api/auth/signout', { method: 'POST' })
-    if (!res.ok) return
+  // Figma "Logout · Confirmation": close the drawer, then ask
+  const logout = useCallback(() => {
     onClose()
-    window.dispatchEvent(new Event('pp:auth'))
-    router.push('/')
-    router.refresh()
-  }, [onClose, router])
+    setConfirmLogout(true)
+  }, [onClose])
 
   const share = useCallback(async () => {
     const payload = { title: 'PassPrivé', text: 'Discover restaurants, stores and wellness in Mauritius with PassPrivé.', url: window.location.origin }
@@ -294,6 +291,7 @@ export function ProfileDrawer({ open, onClose, user }: Props) {
           </button>
         </div>
       </aside>
+      <LogoutDialog open={confirmLogout} onOpenChange={setConfirmLogout} />
     </>
   )
 }

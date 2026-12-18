@@ -45,13 +45,16 @@ function DialogContent({
   children,
   showCloseButton = true,
   overlayClassName,
+  container,
   ...props
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean
   overlayClassName?: string
+  /** portal target (default: document.body) — e.g. to render a dialog's card inline on a page */
+  container?: DialogPrimitive.Portal.Props["container"]
 }) {
   return (
-    <DialogPortal>
+    <DialogPortal container={container}>
       <DialogOverlay className={overlayClassName} />
       <DialogPrimitive.Popup
         data-slot="dialog-content"
