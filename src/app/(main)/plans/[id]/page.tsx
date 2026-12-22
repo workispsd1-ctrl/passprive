@@ -13,7 +13,8 @@ import { scopeStoresToRadius } from '@/lib/nearby'
 import { amountOf, canUpgradeTo, currentPlanOf, dealsPoint, tierOf, visualOf } from '@/lib/membershipPlans'
 import { HScroll } from '@/components/sections/home/HScroll'
 import { FeedRestaurantCard } from '@/components/sections/dining/FeedRestaurantCard'
-import { StoreRail, UpgradeBar } from './PlanExtras'
+import { StoreRail } from '@/components/sections/stores/StoreRail'
+import { UpgradeBar } from './PlanExtras'
 
 async function loadPlan(id: string) {
   const plans = await getMembershipPlans()

@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils'
 
 export { FAV_UNIT, FAV_PAGE } from './unit'
 
-/** Figma "Back": 44 circle #FAFAFA, chevron #595B61 / 1.4. */
+/** Figma Wishlist back: 40 circle rgba(217,217,217,.1), chevron #6A6A6A / 1.4. */
 export function BackButton({ fallback = '/' }: { fallback?: string }) {
   const router = useRouter()
   return (
@@ -17,27 +17,27 @@ export function BackButton({ fallback = '/' }: { fallback?: string }) {
       type='button'
       aria-label='Back'
       onClick={() => (window.history.length > 1 ? router.back() : router.push(fallback))}
-      className='flex size-44 shrink-0 items-center justify-center rounded-full bg-[#FAFAFA] text-[#595B61] transition-colors hover:bg-[#F0F0F0] max-lg:size-36'
+      className='flex size-40 shrink-0 items-center justify-center rounded-full bg-[rgba(217,217,217,0.1)] text-[#6A6A6A] transition-colors hover:bg-[rgba(217,217,217,0.35)] max-lg:size-36'
     >
-      <ChevronLeft className='size-28 max-lg:size-22' strokeWidth={1.4} />
+      <ChevronLeft className='size-26 max-lg:size-22' strokeWidth={1.4} />
     </button>
   )
 }
 
-/** Figma "Page header": 112 tall, 0/172 padding, 1px #EBEBEB under; back + 32/40 title (gap 20), actions gap 12. */
+/** Figma "Desktop page header": 72 tall at top 48, 1576 wide (172 sides); back + 32/40 #322F35 title (gap 16); actions gap 12. */
 export function PageHeader({ title, back, actions }: { title: string; back?: string; actions?: React.ReactNode }) {
   return (
-    <header className='flex h-112 items-center justify-between gap-12 border-b border-[#EBEBEB] px-172 max-lg:h-64 max-lg:px-16'>
-      <div className='flex min-w-0 items-center gap-20 max-lg:gap-12'>
+    <header className='mx-172 mt-48 flex h-72 items-center justify-between gap-12 max-lg:mx-16 max-lg:mt-12 max-lg:h-56'>
+      <div className='flex min-w-0 items-center gap-16 max-lg:gap-10'>
         <BackButton fallback={back} />
-        <h1 className='truncate text-[calc(32*var(--u))] leading-40 font-bold text-[#2C2D32] max-lg:text-[20px] max-lg:leading-28'>{title}</h1>
+        <h1 className='truncate text-[calc(32*var(--u))] leading-40 font-bold text-[#322F35] max-lg:text-[22px] max-lg:leading-28'>{title}</h1>
       </div>
       {actions && <div className='flex shrink-0 items-center gap-12 max-lg:gap-8'>{actions}</div>}
     </header>
   )
 }
 
-/** Figma "Share" / "List controls": 44 circle #FAFAFA. */
+/** Figma "Header Actions": 40 circles rgba(217,217,217,.1), #595B61 icons. */
 export function IconCircle({
   label,
   onClick,
@@ -56,7 +56,7 @@ export function IconCircle({
       aria-pressed={active}
       onClick={onClick}
       className={cn(
-        'flex size-44 items-center justify-center rounded-full bg-[#FAFAFA] text-[#595B61] transition-colors hover:bg-[#F0F0F0] max-lg:size-36',
+        'flex size-40 items-center justify-center rounded-full bg-[rgba(217,217,217,0.1)] text-[#595B61] transition-colors hover:bg-[rgba(217,217,217,0.35)] max-lg:size-36',
         active && 'bg-brand-tint text-brand hover:bg-brand-tint',
       )}
     >
@@ -65,7 +65,11 @@ export function IconCircle({
   )
 }
 
-/** Figma "Action": 48 tall, padding 12/16, radius 28, 700 16/24 +0.15px. */
+/**
+ * Figma Wishlist buttons, 700 16/24: "New list" (soft, 48 tall, padding 12/20,
+ * radius 27, gap 4) and "Add places" (solid, 48 tall, padding 12/20, radius 24,
+ * gap 8, orange glow). Pass the leading plus as part of `children`.
+ */
 export function PrimaryPill({
   children,
   onClick,
@@ -81,9 +85,11 @@ export function PrimaryPill({
   className?: string
 }) {
   const cls = cn(
-    'inline-flex h-48 items-center justify-center gap-6 rounded-[calc(28*var(--u))] px-16 py-12 text-[calc(16*var(--u))] leading-24 font-bold tracking-[calc(0.15*var(--u))] transition-colors',
+    'inline-flex h-48 shrink-0 items-center justify-center rounded-[calc(27*var(--u))] px-20 py-12 text-[calc(16*var(--u))] leading-24 font-bold whitespace-nowrap transition-colors',
     'max-lg:h-40 max-lg:rounded-full max-lg:px-16 max-lg:text-[14px] max-lg:leading-20',
-    variant === 'solid' ? 'bg-[#FF4800] text-white hover:bg-brand-dark' : 'bg-[rgba(255,72,0,0.0706)] text-[#FF4800] hover:bg-[rgba(255,72,0,0.12)]',
+    variant === 'solid'
+      ? 'gap-8 bg-[#FF4800] text-white shadow-[0_calc(4*var(--u))_calc(16*var(--u))_rgba(255,72,0,0.149)] hover:bg-brand-dark'
+      : 'gap-4 bg-[rgba(255,72,0,0.0706)] text-[#FF4800] hover:bg-[rgba(255,72,0,0.12)]',
     className,
   )
   if (href) {
@@ -168,17 +174,17 @@ export function useUndoable() {
     }
   }, [flush])
 
-  // Figma "Deletion feedback": 420 × 56, bottom 64, #2C2D32, radius 28, padding 0/24
+  // Figma "Place removed — Undo": 440 × 56, 52 above the bottom, #322F35, radius 26, gap 12
   const node = toast ? (
     <div
       key={toast.key}
       role='status'
       aria-live='polite'
-      className='fixed bottom-64 left-1/2 z-60 flex h-56 w-420 max-w-[calc(100vw-32px)] -translate-x-1/2 items-center justify-between gap-16 rounded-[calc(28*var(--u))] bg-[#2C2D32] px-24 shadow-[0_calc(4*var(--u))_calc(16*var(--u))_rgba(0,0,0,0.149)] animate-in fade-in-0 slide-in-from-bottom-3 max-lg:bottom-152'
+      className='fixed bottom-52 left-1/2 z-60 flex h-56 w-440 max-w-[calc(100vw-32px)] -translate-x-1/2 items-center justify-between gap-12 rounded-[calc(26*var(--u))] bg-[#322F35] px-24 shadow-[0_calc(4*var(--u))_calc(16*var(--u))_rgba(0,0,0,0.149)] animate-in fade-in-0 slide-in-from-bottom-3 max-lg:bottom-152 max-lg:h-52 max-lg:px-20'
     >
-      <span className='truncate text-[calc(14*var(--u))] leading-20 font-medium text-white'>{toast.message}</span>
+      <span className='truncate text-[calc(14*var(--u))] leading-20 text-white max-lg:text-[14px]'>{toast.message}</span>
       {toast.canUndo && (
-        <button type='button' onClick={undo} className='shrink-0 text-[calc(14*var(--u))] leading-20 font-semibold text-[#FF4800] hover:text-brand-light'>
+        <button type='button' onClick={undo} className='shrink-0 text-[calc(14*var(--u))] leading-20 font-bold text-white hover:underline max-lg:text-[14px]'>
           Undo
         </button>
       )}

@@ -1212,42 +1212,6 @@ function LedgerRow({ icon = 'size-9 rounded-xl' }: { icon?: string }) {
   )
 }
 
-/** Wallet (WalletClient) — balance card, cashback rate and upgrade cards, ledger and rates. */
-export function WalletPageSkeleton() {
-  return (
-    <main className='min-h-screen' aria-busy='true'>
-      <div className='mx-auto max-w-5xl px-4 pt-6 pb-16 sm:px-6 lg:px-8'>
-        <div className='grid grid-cols-1 gap-4 lg:grid-cols-5'>
-          <Bone className='h-64 rounded-3xl lg:col-span-3' />
-          <div className='flex flex-col gap-4 lg:col-span-2'>
-            <Bone className='min-h-24 flex-1 rounded-2xl' />
-            <Bone className='min-h-24 flex-1 rounded-2xl' />
-          </div>
-        </div>
-        <div className='mt-4 grid grid-cols-1 gap-4 lg:grid-cols-5'>
-          <div className='rounded-2xl border border-gray-100 bg-white px-5 py-4 lg:col-span-3'>
-            <Bone className='mb-2 h-5 w-40 rounded-full' />
-            <div className='divide-y divide-gray-100'>
-              {[0, 1, 2, 3].map(i => <LedgerRow key={i} />)}
-            </div>
-          </div>
-          <div className='rounded-2xl border border-gray-100 bg-white p-5 lg:col-span-2'>
-            <Bone className='h-5 w-36 rounded-full' />
-            <div className='mt-5 space-y-5'>
-              {[0, 1, 2].map(i => (
-                <div key={i} className='flex items-center justify-between gap-3'>
-                  <Line className='h-3.5 w-1/2' />
-                  <Line className='h-4 w-10' />
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
-    </main>
-  )
-}
-
 /** Transactions (TransactionsClient) — type pills, category tabs and the list card. */
 export function TransactionsPageSkeleton() {
   return (

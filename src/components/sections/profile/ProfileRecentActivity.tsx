@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { ChevronDown, ChevronRight } from 'lucide-react'
-import { formatPoints, ledgerKindLabel, ledgerTitle, type LedgerRow } from '@/lib/pointsLedger'
+import { formatActivityTime, formatPoints, ledgerKindLabel, ledgerTitle, type LedgerRow } from '@/lib/pointsLedger'
 import { cn } from '@/lib/utils'
 
 type Tab = 'all' | 'earned' | 'used'
@@ -22,21 +22,10 @@ const EMPTY: Record<Tab, string> = {
 
 const SMALL = 'text-[calc(12*var(--u))] leading-18'
 
-/** "27 June ‘26, 8:56 PM", Mauritius time. */
-function activityTime(iso: string): string {
-  const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return ''
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Indian/Mauritius', day: 'numeric', month: 'long', year: '2-digit', hour: 'numeric', minute: '2-digit', hour12: true,
-  }).formatToParts(d)
-  const get = (t: Intl.DateTimeFormatPartTypes) => parts.find(p => p.type === t)?.value ?? ''
-  return `${get('day')} ${get('month')} ‘${get('year')}, ${get('hour')}:${get('minute')} ${get('dayPeriod').toUpperCase()}`
-}
-
 /** One credits movement — 76 tall: name / area • time / kind on the left, amount + "View details" at x=1030. */
 function ActivityRow({ row }: { row: LedgerRow }) {
   const earned = row.type === 'credit'
-  const when = activityTime(row.created_at)
+  const when = formatActivityTime(row.created_at)
   return (
     <li className='relative flex h-76 pt-4 pr-16 pl-16 lg:pr-57'>
       <div className='min-w-0 flex-1'>

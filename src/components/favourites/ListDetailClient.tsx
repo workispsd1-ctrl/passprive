@@ -4,11 +4,10 @@ import { useRef, useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Check, Heart, MapPin, Share, SlidersHorizontal, Star, Trash2 } from 'lucide-react'
+import { Check, Heart, MapPin, Plus, Share, SlidersHorizontal, Star } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { formatCreated } from '@/lib/formatCreated'
 import { useSaved } from '@/lib/context/SavedContext'
-import { SaveListSheet } from '@/components/SaveListSheet'
 import type { Hotlist, Section, Venue } from '@/lib/services/hotlists'
 import { AddToListModal } from './AddToListModal'
 import { IconCircle, PageHeader, PrimaryPill, useDismiss, useUndoable } from './shared'
@@ -21,11 +20,12 @@ const FILTERS: { id: 'all' | Section; label: string }[] = [
 ]
 
 /**
- * One favourites list — app parity: screens/SavedListDetail.jsx (venue cards
- * with location, category badge and rating pill; share / filter / Add Items),
- * plus the web designs' remove-with-undo and "Add to List" modal.
+ * One wishlist list (Figma "Flow- Wishlist": Weekend brunch, Removed with
+ * Undo, Add places, New list populated). App parity: SavedListDetail.jsx
+ * (share, filter, add) — the heart on a card removes it, with Undo.
+ * `saved` = the user's places in their other lists (the Add places picks).
  */
-export function ListDetailClient({ list }: { list: Hotlist }) {
+export function ListDetailClient({ list, saved }: { list: Hotlist; saved: Venue[] }) {
   const router = useRouter()
   const { setSaved } = useSaved()
   const [hidden, setHidden] = useState<Set<string>>(new Set())
@@ -33,7 +33,6 @@ export function ListDetailClient({ list }: { list: Hotlist }) {
   const [filterOpen, setFilterOpen] = useState(false)
   const filterRef = useRef<HTMLDivElement>(null)
   const [addOpen, setAddOpen] = useState(false)
-  const [sheetFor, setSheetFor] = useState<Venue | null>(null)
   const { run, notify, toast } = useUndoable()
 
   useDismiss(filterRef, filterOpen, () => setFilterOpen(false))
@@ -54,7 +53,7 @@ export function ListDetailClient({ list }: { list: Hotlist }) {
   function remove(v: Venue) {
     setHidden(prev => new Set(prev).add(v.id))
     run(
-      'Removed from list',
+      'Removed from this list',
       () => {
         fetch(`/api/saves/lists/${list.id}/items`, {
           method: 'POST',
@@ -133,49 +132,52 @@ export function ListDetailClient({ list }: { list: Hotlist }) {
               )}
             </div>
             {items.length > 0 && (
-              <PrimaryPill onClick={() => setAddOpen(true)} className='w-152 max-lg:hidden'>
-                + Add Items
+              <PrimaryPill onClick={() => setAddOpen(true)} className='ml-12 max-lg:hidden'>
+                <Plus aria-hidden className='size-16' strokeWidth={2.4} />
+                Add places
               </PrimaryPill>
             )}
           </>
         }
       />
 
-      {/* Figma "Page content": padding 40/172/80, gap 32 */}
-      <div className='flex flex-col gap-32 px-172 pt-40 pb-80 max-lg:gap-16 max-lg:px-16 max-lg:pt-16 max-lg:pb-28'>
-        <p className='text-[calc(16*var(--u))] leading-24 text-[#595B61] max-lg:text-[13px] max-lg:leading-18'>
+      {/* Figma "Collection metadata" 4 under the header; "Saved places grid" 40 under that */}
+      <div className='flex flex-col gap-40 px-172 pt-4 pb-80 max-lg:gap-16 max-lg:px-16 max-lg:pt-2 max-lg:pb-28'>
+        <p className='text-[calc(14*var(--u))] leading-20 text-[#322F35] max-lg:text-[13px] max-lg:leading-18'>
           {items.length} saved
           {list.createdAt ? ` · ${formatCreated(list.createdAt)}` : ''}
         </p>
 
         {items.length === 0 ? (
-          // Figma "Empty list": centred in a 600-tall area, gap 32
-          <div className='flex min-h-600 flex-col items-center justify-center gap-32 text-center max-lg:min-h-[55vh] max-lg:gap-20'>
-            <div className='flex w-480 max-w-full flex-col gap-8'>
-              <p className='text-[calc(24*var(--u))] leading-32 font-bold text-[#2C2D32] max-lg:text-[20px] max-lg:leading-28'>This list is empty</p>
-              <p className='text-[calc(16*var(--u))] leading-24 text-[#595B61] max-lg:text-[14px] max-lg:leading-20'>Start adding your favourite spots</p>
+          // Figma "Empty collection state": 520 wide, centred (top 340), gap 24
+          <div className='flex min-h-640 flex-col items-center justify-center gap-24 text-center max-lg:min-h-[55vh] max-lg:gap-20'>
+            <div className='flex w-520 max-w-full flex-col gap-8'>
+              <p className='text-[calc(18*var(--u))] leading-26 font-bold text-[#322F35] max-lg:text-[18px] max-lg:leading-26'>This list is empty</p>
+              <p className='text-[calc(14*var(--u))] leading-20 text-[#322F35] max-lg:text-[14px] max-lg:leading-20'>Start adding your favourite spots</p>
             </div>
-            <PrimaryPill onClick={() => setAddOpen(true)} className='w-152'>
-              + Add Items
+            <PrimaryPill onClick={() => setAddOpen(true)}>
+              <Plus aria-hidden className='size-16' strokeWidth={2.4} />
+              Add places
             </PrimaryPill>
           </div>
         ) : shown.length === 0 ? (
-          <p className='py-80 text-center text-[calc(16*var(--u))] leading-24 text-[#595B61] max-lg:text-[14px]'>Nothing in this list matches the filter.</p>
+          <p className='py-80 text-center text-[calc(16*var(--u))] leading-24 text-[#322F35] max-lg:text-[14px]'>Nothing in this list matches the filter.</p>
         ) : (
-          // Figma "Saved places": 2 per row, gap 24
-          <div className='grid grid-cols-2 gap-24 max-lg:grid-cols-1 max-lg:gap-12'>
+          // Figma "Saved places grid": 4 per row (376), gap 24
+          <div className='grid grid-cols-4 gap-24 max-lg:grid-cols-1 max-lg:gap-12 md:max-lg:grid-cols-2'>
             {shown.map(v => (
-              <VenueRow key={v.id} venue={v} onHeart={() => setSheetFor(v)} onRemove={() => remove(v)} />
+              <VenueCard key={v.id} venue={v} onRemove={() => remove(v)} />
             ))}
           </div>
         )}
       </div>
 
-      {/* phones: floating Add Items — app parity: SavedListDetail FAB */}
+      {/* phones: floating Add places — app parity: SavedListDetail FAB */}
       {items.length > 0 && (
         <div className='fixed inset-x-0 bottom-96 z-40 flex justify-center lg:hidden'>
-          <PrimaryPill onClick={() => setAddOpen(true)} className='shadow-[0_4px_10px_rgba(0,0,0,0.18)]'>
-            + Add Items
+          <PrimaryPill onClick={() => setAddOpen(true)}>
+            <Plus aria-hidden className='size-16' strokeWidth={2.4} />
+            Add places
           </PrimaryPill>
         </div>
       )}
@@ -184,23 +186,11 @@ export function ListDetailClient({ list }: { list: Hotlist }) {
         open={addOpen}
         onClose={() => setAddOpen(false)}
         listId={list.id}
+        listName={list.name}
         existing={items}
+        saved={saved}
         onSaved={() => router.refresh()}
       />
-
-      {sheetFor && (
-        <SaveListSheet
-          open
-          onClose={() => {
-            setSheetFor(null)
-            router.refresh()
-          }}
-          entityId={sheetFor.id}
-          entityType={sheetFor.type}
-          entityName={sheetFor.name}
-          onSavedChange={anywhere => setSaved(sheetFor.id, anywhere)}
-        />
-      )}
 
       {toast}
     </div>
@@ -208,108 +198,53 @@ export function ListDetailClient({ list }: { list: Hotlist }) {
 }
 
 /**
- * Figma "Venue card": padding 16, gap 20, 1px #EBEBEB, radius 16; 144 photo,
- * 18/26 name, pin + 14/20 address, category pill + green rating pill, 24 heart.
- * Remove (Figma "Venue with delete action"): a 64 × 144 #FF3B30 panel at the
- * card's right — shown on hover on desktop, by swiping the card left on touch.
+ * Figma "… saved place": 376 × 336 card (4 per row), padding 16, 1px #EBEBEB,
+ * radius 16; 208-tall photo (radius 12); 18/26 name, 12px pin + 12/18 area,
+ * 10/16 category badge + green rating pill (gap 6 / 8); the 42 filled heart
+ * at the right removes the place from this list (with Undo).
  */
-function VenueRow({ venue, onHeart, onRemove }: { venue: Venue; onHeart: () => void; onRemove: () => void }) {
-  const [open, setOpen] = useState(false)
-  const drag = useRef<{ x: number; y: number; swiping: boolean } | null>(null)
-  const swiped = useRef(false)
-
-  function onPointerDown(e: React.PointerEvent) {
-    if (e.pointerType !== 'touch') return
-    drag.current = { x: e.clientX, y: e.clientY, swiping: false }
-    swiped.current = false
-  }
-  function onPointerMove(e: React.PointerEvent) {
-    const d = drag.current
-    if (!d) return
-    const mx = e.clientX - d.x
-    if (!d.swiping) {
-      if (Math.abs(e.clientY - d.y) > 10) {
-        drag.current = null // vertical scroll
-        return
-      }
-      if (Math.abs(mx) < 24) return
-      d.swiping = true
-      swiped.current = true
-      setOpen(mx < 0)
-    }
-  }
-  function onPointerUp() {
-    drag.current = null
-  }
-
+function VenueCard({ venue, onRemove }: { venue: Venue; onRemove: () => void }) {
   return (
-    <div
-      className='group relative flex h-176 items-center gap-20 rounded-[calc(16*var(--u))] border border-[#EBEBEB] bg-white p-16 shadow-[0_calc(4*var(--u))_calc(12*var(--u))_rgba(0,0,0,0.0196)] transition-shadow hover:shadow-[0_calc(6*var(--u))_calc(18*var(--u))_rgba(0,0,0,0.07)] max-lg:h-auto max-lg:gap-12 max-lg:p-10'
-      style={{ touchAction: 'pan-y' }}
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerUp}
-      onPointerCancel={onPointerUp}
-      onClickCapture={e => {
-        if (swiped.current) {
-          e.preventDefault()
-          e.stopPropagation()
-          swiped.current = false
-        }
-      }}
-    >
+    <div className='group relative flex flex-col gap-16 rounded-[calc(16*var(--u))] border border-[#EBEBEB] bg-white p-16 shadow-[0_calc(4*var(--u))_calc(12*var(--u))_rgba(0,0,0,0.0196)] transition-shadow hover:shadow-[0_calc(6*var(--u))_calc(18*var(--u))_rgba(0,0,0,0.07)] max-lg:gap-12 max-lg:p-12'>
       <Link href={venue.href} aria-label={venue.name} className='absolute inset-0 z-0 rounded-[calc(16*var(--u))]' />
 
-      <div className='relative size-144 shrink-0 overflow-hidden rounded-[calc(12*var(--u))] bg-[#F1F1F1] max-lg:size-80'>
-        {venue.image && <Image src={venue.image} alt='' fill sizes='(min-width: 1024px) 8vw, 80px' className='object-cover' />}
+      <div className='relative h-208 overflow-hidden rounded-[calc(12*var(--u))] bg-[#F1F1F1] max-lg:h-180 max-lg:rounded-[12px]'>
+        {venue.image && <Image src={venue.image} alt='' fill sizes='(min-width: 1024px) 18vw, (min-width: 768px) 45vw, 92vw' className='object-cover transition-transform duration-300 group-hover:scale-[1.03]' />}
       </div>
 
-      <div className='flex min-w-0 flex-1 flex-col gap-10 max-lg:gap-6'>
-        <p className='truncate text-[calc(18*var(--u))] leading-26 font-bold text-[#2C2D32] max-lg:text-[15px] max-lg:leading-20'>{venue.name}</p>
-        {venue.location && (
-          <p className='flex items-center gap-6 text-[calc(14*var(--u))] leading-20 text-[#595B61] max-lg:gap-4 max-lg:text-[12px] max-lg:leading-16'>
-            <MapPin className='size-14 shrink-0 max-lg:size-12' strokeWidth={1.4} />
-            <span className='truncate'>{venue.location}</span>
-          </p>
-        )}
-        <div className='flex items-center gap-8 max-lg:gap-6'>
-          {venue.category && (
-            <span className='max-w-[60%] truncate rounded-[calc(28*var(--u))] bg-[#F5F5F5] px-10 py-4 text-[calc(11*var(--u))] leading-14 font-bold text-[#595B61] uppercase max-lg:px-8 max-lg:py-2 max-lg:text-[10px]'>
-              {venue.category}
-            </span>
+      <div className='flex items-start gap-16'>
+        <div className='flex min-w-0 flex-1 flex-col gap-6'>
+          <p className='truncate text-[calc(18*var(--u))] leading-26 font-bold text-[#322F35] max-lg:text-[16px] max-lg:leading-22'>{venue.name}</p>
+          {venue.location && (
+            <p className='flex items-center gap-4 text-[calc(12*var(--u))] leading-18 text-[#322F35] max-lg:text-[12px]'>
+              <MapPin aria-hidden className='size-12 shrink-0 text-[#595B61]' strokeWidth={1.4} />
+              <span className='truncate'>{venue.location}</span>
+            </p>
           )}
-          {venue.rating ? (
-            <span className='inline-flex items-center gap-4 rounded-[calc(28*var(--u))] bg-[#217C00] px-8 py-3 text-[calc(12*var(--u))] leading-16 font-bold text-white max-lg:px-6 max-lg:py-2 max-lg:text-[10px] max-lg:leading-14'>
-              {venue.rating.toFixed(1)}
-              <Star className='size-8 fill-white' strokeWidth={0} />
-            </span>
-          ) : null}
+          <div className='flex items-center gap-8'>
+            {venue.category && (
+              <span className='max-w-[70%] truncate rounded-[calc(14*var(--u))] bg-[#F5F5F5] px-8 py-2 text-[calc(10*var(--u))] leading-16 font-bold text-[#322F35] max-lg:rounded-full max-lg:text-[10px]'>
+                {venue.category}
+              </span>
+            )}
+            {venue.rating ? (
+              <span className='inline-flex h-17 items-center gap-3 rounded-full bg-[#217C00] px-6 text-[calc(10*var(--u))] leading-16 font-bold text-white max-lg:h-18 max-lg:text-[10px]'>
+                {venue.rating.toFixed(1)}
+                <Star aria-hidden className='size-7 fill-white' strokeWidth={0} />
+              </span>
+            ) : null}
+          </div>
         </div>
+
+        <button
+          type='button'
+          aria-label={`Remove ${venue.name}`}
+          onClick={onRemove}
+          className='relative z-1 -mt-3 flex size-42 shrink-0 items-center justify-center rounded-full text-[#FF4800] transition-transform hover:scale-110 max-lg:size-40'
+        >
+          <Heart aria-hidden className='size-24 fill-[#FF4800]' strokeWidth={1.6} />
+        </button>
       </div>
-
-      <button
-        type='button'
-        aria-label={`Edit saved lists for ${venue.name}`}
-        onClick={onHeart}
-        className='relative z-1 flex size-24 shrink-0 items-center justify-center text-[#595B61] transition-transform hover:scale-110 hover:text-[#FF4800] max-lg:size-22'
-      >
-        <Heart className='size-24 max-lg:size-22' strokeWidth={2} />
-      </button>
-
-      {/* Figma "Delete action": 64 × 144, #FF3B30, radius 0 12 12 0 */}
-      <button
-        type='button'
-        aria-label={`Remove ${venue.name} from this list`}
-        onClick={onRemove}
-        tabIndex={0}
-        className={cn(
-          'relative z-1 flex h-144 shrink-0 items-center justify-center overflow-hidden rounded-r-[calc(12*var(--u))] bg-[#FF3B30] text-white transition-[width,margin] duration-200 hover:bg-[#E5352B] max-lg:h-80',
-          open ? 'ml-0 w-64 max-lg:w-56' : '-ml-20 w-0 max-lg:-ml-12',
-          'lg:group-hover:ml-0 lg:group-hover:w-64 focus-visible:ml-0 focus-visible:w-64',
-        )}
-      >
-        <Trash2 className='size-24 shrink-0 max-lg:size-20' strokeWidth={1.8} />
-      </button>
     </div>
   )
 }

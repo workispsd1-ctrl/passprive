@@ -136,32 +136,3 @@ export async function getHotlists(userId: string): Promise<Hotlist[]> {
     items: byList.get(String(l.id)) ?? [],
   }))
 }
-
-/** One list with its venues, or null when it isn't the user's. */
-export async function getHotlist(userId: string, listId: string): Promise<Hotlist | null> {
-  if (!UUID_RE.test(listId)) return null
-  const supabase = await createClient()
-  const [listRes, itemsRes] = await Promise.all([
-    supabase.from('user_hotlists').select('id, name, created_at').eq('user_id', userId).eq('id', listId).maybeSingle(),
-    supabase
-      .from('user_hotlist_items')
-      .select('hotlist_id, entity_id, entity_type')
-      .eq('user_id', userId)
-      .eq('hotlist_id', listId)
-      .order('added_at', { ascending: false }),
-  ])
-  if (!listRes.data) return null
-
-  const rows = (itemsRes.data ?? []) as Row[]
-  const venues = await resolveVenues(rows.map(r => String(r.entity_id)))
-  const items = [...new Set(rows.map(r => String(r.entity_id)))]
-    .map(id => venues.get(id))
-    .filter((v): v is Venue => !!v)
-
-  return {
-    id: String(listRes.data.id),
-    name: listRes.data.name as string,
-    createdAt: (listRes.data.created_at as string | null) ?? null,
-    items,
-  }
-}

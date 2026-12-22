@@ -85,6 +85,17 @@ export function formatMuDateTime(value: string | null | undefined): string {
   return `${date}, ${time}`
 }
 
+/** "27 June ‘26, 8:56 PM", Mauritius time. */
+export function formatActivityTime(iso: string): string {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Indian/Mauritius', day: 'numeric', month: 'long', year: '2-digit', hour: 'numeric', minute: '2-digit', hour12: true,
+  }).formatToParts(d)
+  const get = (t: Intl.DateTimeFormatPartTypes) => parts.find(p => p.type === t)?.value ?? ''
+  return `${get('day')} ${get('month')} ‘${get('year')}, ${get('hour')}:${get('minute')} ${get('dayPeriod').toUpperCase()}`
+}
+
 export function formatPoints(value: number | null | undefined): string {
   return Math.abs(Number(value) || 0).toLocaleString('en-US', { maximumFractionDigits: 2 })
 }

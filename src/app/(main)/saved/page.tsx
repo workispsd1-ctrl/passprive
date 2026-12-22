@@ -6,11 +6,11 @@ import { getHotlists } from '@/lib/services/hotlists'
 import { FavouritesClient, type ListSummary } from '@/components/favourites/FavouritesClient'
 
 export const metadata: Metadata = {
-  title: 'Favourites',
+  title: 'Wishlist',
   robots: { index: false },
 }
 
-/** Favourites — the user's lists (app parity: SavedRestaurants). */
+/** Wishlist — the user's lists (app parity: SavedRestaurants). */
 export default async function SavedPage() {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
