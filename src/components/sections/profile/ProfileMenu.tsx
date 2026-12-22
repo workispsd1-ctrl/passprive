@@ -21,7 +21,7 @@ const GROUPS: { title: string; items: Item[] }[] = [
     title: 'My space',
     items: [
       { label: 'Your reviews', icon: PenLine, href: '/reviews' },
-      { label: 'Favourites', icon: Heart, href: '/saved' },
+      { label: 'Wishlist', icon: Heart, href: '/saved' },
       { label: 'Your receipts', icon: Receipt, href: '/receipts' },
     ],
   },

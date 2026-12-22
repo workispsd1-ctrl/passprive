@@ -27,7 +27,7 @@ const GROUPS: { title: string; items: { label: string; href: string; icon: React
     items: [
       { label: 'Your bookings', href: '/bookings', icon: BookText },
       { label: 'Transactions', href: '/transactions', icon: ReceiptText },
-      { label: 'Favourites', href: '/saved', icon: Heart },
+      { label: 'Wishlist', href: '/saved', icon: Heart },
       { label: 'Your receipts', href: '/receipts', icon: Receipt },
       { label: 'Your reviews', href: '/reviews', icon: Star },
       { label: 'My wallet', href: '/wallet', icon: Wallet },

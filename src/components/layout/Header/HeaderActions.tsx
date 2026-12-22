@@ -39,7 +39,7 @@ export function HeaderActions({ user, scaled = false }: Props) {
     <div className={scaled ? 'flex shrink-0 items-center gap-[calc(var(--u)*24)]' : 'flex items-center gap-2 shrink-0 min-[120rem]:gap-6'}>
       <Link
         href="/saved"
-        aria-label="Favourites"
+        aria-label="Wishlist"
         className={circle}
         style={actionCircleStyle}
       >
